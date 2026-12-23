@@ -107,7 +107,7 @@ La puerta de texto es `draft`: entra el objetivo y las fuentes ya autorizadas; s
 
 ## Oficina pixel
 
-La sala de trabajo es un plano pixel con cinco secciones: Hogar, Infra, Mesa, Seguridad y Código. El personaje camina y un documento recorre el pasillo solo si la tarea está en curso. No se simula una herramienta externa.
+La sala es una vista cenital: cada agente tiene mesa y silla, camina desde el centro cuando la tarea está en curso y muestra una burbuja si está bloqueado o en revisión. El dibujo es propio. No copia los sprites ni el editor de Pixel Agents, y no simula una herramienta externa.
 
 - `npm run build` correcto.
 - `frontend/studio.test.mjs` con Chrome local: PASS. Cinco puestos, un rastro activo, reproducción, proyecto vacío y vista de un agente. Sin desbordamiento a 1440, 1024, 390 y 320 px. Axe sin hallazgos en la vista evaluada.

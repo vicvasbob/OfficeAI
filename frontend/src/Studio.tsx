@@ -11,14 +11,7 @@ const labels:Record<string,string> = {
   completed:'Terminado', in_review:'En revisión', failed:'Fallido'
 }
 const order=['xip','hogar','infraestructura','seguridad','desarrollo']
-const positions=[[50,50],[28,24],[72,24],[28,76],[72,76]]
-const rooms=[
-  {id:'hogar',label:'Hogar',zone:'nw'},
-  {id:'infraestructura',label:'Infra',zone:'ne'},
-  {id:'xip',label:'Mesa',zone:'center'},
-  {id:'seguridad',label:'Seguridad',zone:'sw'},
-  {id:'desarrollo',label:'Código',zone:'se'},
-]
+const positions=[[50,48],[24,30],[76,30],[24,72],[76,72]]
 type Props={
   agents:Agent[], tasks:Task[], events:EventRow[], project?:Project,
   canStart:boolean, owner:boolean, online:boolean,
@@ -26,21 +19,28 @@ type Props={
 
 }
 
-function PixelPerson({agent,working}:{agent:Agent;working:boolean}){
-  return <svg className={'pixel-person'+(working?' walking':'')} viewBox="0 0 16 16" width="42" height="42" aria-hidden="true">
-    <rect x="4" y="1" width="8" height="3" fill="#2c241c"/>
-    <rect x="5" y="3" width="6" height="5" fill="#efc7a6"/>
-    <rect className="eye" x="6" y="5" width="1" height="1" fill="#2c241c"/>
-    <rect className="eye" x="9" y="5" width="1" height="1" fill="#2c241c"/>
-    <rect x="4" y="8" width="8" height="4" fill={agent.color}/>
-    <rect className="leg l" x="5" y="12" width="2" height="3" fill="#3d342c"/>
-    <rect className="leg r" x="9" y="12" width="2" height="3" fill="#3d342c"/>
-    {agent.id==='hogar'&&<rect x="3" y="0" width="3" height="2" fill="#3f8f55"/>}
-    {agent.id==='infraestructura'&&<><rect x="3" y="4" width="2" height="2" fill={agent.color}/><rect x="11" y="4" width="2" height="2" fill={agent.color}/></>}
-    {agent.id==='seguridad'&&<rect x="5" y="4" width="6" height="1" fill="#2c241c"/>}
-    {agent.id==='desarrollo'&&<rect x="4" y="0" width="8" height="2" fill={agent.color}/>}
-    {agent.id==='xip'&&<rect x="4" y="8" width="8" height="1" fill="#f4e4c4"/>}
+const hair:Record<string,string>={xip:'#2f6a4c',hogar:'#7a4630',infraestructura:'#3d5878',seguridad:'#6a4a78',desarrollo:'#8a6a28'}
+function TopDown({agent,working}:{agent:Agent;working:boolean}){
+  return <svg className={'pixel-person top'+(working?' walking':'')} viewBox="0 0 16 16" width="40" height="40" aria-hidden="true">
+    <rect x="5" y="14" width="6" height="1" fill="#00000033"/>
+    <rect x="4" y="8" width="8" height="5" fill={agent.color}/>
+    <rect x="3" y="9" width="2" height="3" fill={agent.color}/>
+    <rect x="11" y="9" width="2" height="3" fill={agent.color}/>
+    <rect className="arm" x="2" y="10" width="2" height="2" fill="#efc7a6"/>
+    <rect className="arm r" x="12" y="10" width="2" height="2" fill="#efc7a6"/>
+    <rect x="5" y="3" width="6" height="6" fill="#efc7a6"/>
+    <rect x="4" y="2" width="8" height="3" fill={hair[agent.id]||'#2c241c'}/>
+    <rect x="4" y="5" width="1" height="2" fill={hair[agent.id]||'#2c241c'}/>
+    <rect x="11" y="5" width="1" height="2" fill={hair[agent.id]||'#2c241c'}/>
+    <rect className="eye" x="6" y="6" width="1" height="1" fill="#2c241c"/>
+    <rect className="eye" x="9" y="6" width="1" height="1" fill="#2c241c"/>
   </svg>
+}
+function bubbleFor(status:string){
+  if(status==='blocked'||status==='permission_blocked')return '...'
+  if(status==='in_review')return '?'
+  if(status==='failed')return '!'
+  return ''
 }
 
 function Bot({agent}:{agent:Agent}){
@@ -99,22 +99,13 @@ export function Studio({agents,tasks,events,project,owner,online,canStart,openCh
   return <div className="office-columns studio">
     <section className="panel">
       <div className="studio-bar"><h2>{replay?'Reproducción':'Sala de trabajo'}</h2>
-        <span>{replay?('Paso '+(index+1)+' de '+steps.length):online?'Pixel · el paso sigue la tarea':'Últimos datos'}</span>
+        <span>{replay?('Paso '+(index+1)+' de '+steps.length):online?'Vista cenital · el paso sigue la tarea':'Últimos datos'}</span>
       </div>
-      <div className={'floor pixel '+(online||replay?'':'disconnected')}>
-        <div className="rooms">
-          {rooms.map(room=>{
-            const working=state(room.id)==='in_progress'
-            return <div key={room.id} className={'room '+room.zone+(working?' working':'')} aria-hidden="true">
-              <span>{room.label}</span>
-              {room.id==='hogar'&&<i className="prop window"/>}
-              {room.id==='hogar'&&<i className="prop plant"/>}
-              {room.id==='infraestructura'&&<i className="prop rack"><b/></i>}
-              {room.id==='seguridad'&&<i className="prop lock"/>}
-              {room.id==='desarrollo'&&<i className="prop terminal"/>}
-              {room.id==='xip'&&<i className="prop table"/>}
-            </div>
-          })}
+      <div className={'floor pixel topdown '+(online||replay?'':'disconnected')}>
+        <div className="map" aria-hidden="true">
+          <i className="sign s1">Hogar</i><i className="sign s2">Infra</i>
+          <i className="sign s3">Sala</i><i className="sign s4">Seguridad</i><i className="sign s5">Código</i>
+          <i className="furn plant"/><i className="furn rack"/><i className="furn shelf"/><i className="furn screenbox"/>
         </div>
         <svg className="trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {agents.map((a,i)=>{
@@ -124,18 +115,15 @@ export function Studio({agents,tasks,events,project,owner,online,canStart,openCh
           })}
         </svg>
         {agents.map((a,i)=>{
-          if(!i||state(a.id)!=='in_progress'||!positions[i])return null
-          const [x,y]=positions[i]
-          return <span key={a.id} className="courier" style={{'--tx':x+'%','--ty':y+'%'} as CSSProperties} aria-hidden="true"/>
-        })}
-        {agents.map((a,i)=>{
           const slot=agents.length===1?order.indexOf(a.id):i
-          const [left,top]=positions[slot]??[50,50]
-          const working=state(a.id)==='in_progress'
-          return <button key={a.id} style={{left:left+'%',top:top+'%'}} className={'pod '+state(a.id)}
+          const [left,top]=positions[slot]??[50,48]
+          const currentState=state(a.id)
+          const bubble=bubbleFor(currentState)
+          return <button key={a.id} style={{'--seat-x':left+'%','--seat-y':top+'%',left:left+'%',top:top+'%'} as CSSProperties} className={'pod '+currentState}
             aria-pressed={a.id===active.id} onClick={()=>setFocus(a.id)}>
-            <span className="desk"><i className="screen"/><i className="mug"/></span>
-            <PixelPerson agent={a} working={working}/>
+            {bubble&&<em className="say">{bubble}</em>}
+            <span className="seat-desk" aria-hidden="true"/>
+            <TopDown agent={a} working={currentState==='in_progress'}/>
             <strong>{a.name}</strong><small>{status(a.id)}</small>
           </button>
         })}
