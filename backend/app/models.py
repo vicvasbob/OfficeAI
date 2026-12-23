@@ -125,6 +125,7 @@ class Task(Base):
     next_run_at = Column(DateTime(timezone=True))
     schedule_id = Column(String, ForeignKey('tasks.id'))
     objective = Column(Text, nullable=False)
+    route_reason = Column(Text)
     status = Column(String, nullable=False, default='pending')
     result = Column(Text)
     sources = Column(JSONB, nullable=False, default=list)

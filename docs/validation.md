@@ -1,8 +1,14 @@
-# Validación del MVP — 23-12-2026
+# Validación del MVP
 
-## Resultado
+Este archivo conserva la evidencia del cierre original. No es la foto única del
+código actual: encargos, series y el contrato del adaptador llegaron después.
+El detalle de esas revisiones está en `docs/progress.md`.
+
+## Cierre original — 23-12-2026
 
 - 26 pruebas API/PostgreSQL superadas; una advertencia de deprecación no bloqueante.
+- Migraciones aplicadas en esa restauración: `001_initial.sql` y `002_knowledge_topics.sql`.
+- 11 tablas comprobadas. Esa huella no incluye las columnas posteriores de encargos ni `route_reason`.
 - Compilación TypeScript/Vite correcta.
 - 11 comprobaciones integrales en Chromium superadas; cero errores JavaScript.
 - Siete vistas verificadas con axe, sin infracciones WCAG A/AA detectadas en esa ejecución. Es revisión automática parcial, no certificación completa.
@@ -10,6 +16,11 @@
 - Copia privada pg_dump restaurada en una base nueva; coincidencia de filas y huellas SHA-256 en 11 tablas. El dump no se incluye en el paquete fuente.
 - Servicios locales sin privilegios ni socket Docker; publicación exclusiva en loopback.
 - Revisión de valores de credenciales actuales en fuente y logs: sin coincidencias.
+
+## Después del cierre original
+
+- Encargos, historial y series: migración `003_dispatch.sql`. `docs/progress.md` registra 33 pruebas de API en esa revisión. Este archivo no las repetía y por eso parecía que el estado seguía siendo el de 26 pruebas.
+- Contrato del adaptador y motivo de enrutado: migración `004_route_reason.sql`. El 23-12-2026, `docker compose --profile test run --rm --build tests` completó 35 pruebas en 12,51 s, con la misma advertencia de deprecación. `npm run build` compiló. No se repitió la restauración de las 11 tablas: esa huella es anterior a las columnas de encargos y a `route_reason`.
 
 ## Flujo de navegador
 

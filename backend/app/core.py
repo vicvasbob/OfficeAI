@@ -175,34 +175,6 @@ def context(db, user, agent_id, project_id=None, query='', budget=6000, include_
             'adapter': 'simulated', 'retrieved_at': now().isoformat()}
 
 
-def simulated_reply(agent, prompt, ctx, shared=False):
-    notes = [x for x in ctx['sources'] if x['kind'] in ['knowledge','observation']]
-    snippets = '\n'.join('• '+x['content'][:500] for x in notes[:3])
-    previous = [x for x in ctx['sources'] if x['kind']=='history']
-    results = [x for x in ctx['sources'] if x['kind']=='result']
-    rules = [x for x in ctx['sources'] if x['kind']=='rule']
-    if rules:
-        snippets += '\nReglas vigentes: '+', '.join(r['title'] for r in rules)
-    if previous:
-        snippets += '\nHistorial personal disponible en el contexto. Los mensajes no son reglas.'
-    if results:
-        snippets += '\nTrabajo anterior: '+results[0]['content'][:160]
-    specialties = {
-        'xip': 'Coordino la propuesta y separo documentación, comprobaciones y aprobación.',
-        'hogar': 'Documento las reglas domésticas del escenario ficticio; no controlo dispositivos.',
-        'infraestructura': 'Analizo dependencias de demostración; no consulto servidores reales.',
-        'seguridad': 'Reviso permisos mínimos, aislamiento y acciones que deben requerir aprobación.',
-        'desarrollo': 'Propongo estructura de documentación, criterios de aceptación y decisiones técnicas.'}
-    proposals = {
-        'hogar': 'Registrar la consigna, comprobar los sensores y documentar la recuperación tras cerrar la ventana.',
-        'infraestructura': 'Inventariar servicios y dependencias, definir una comprobación de disponibilidad y un plan de recuperación.',
-        'seguridad': 'Enumerar los accesos necesarios, separar lectura y escritura y pedir revisión de cada privilegio.',
-        'desarrollo': 'Definir los criterios de aceptación y preparar pruebas del caso habitual, errores y recuperación.',
-        'xip': 'Distribuir el objetivo entre los especialistas autorizados y reunir sus aportaciones para revisión.'}
-    return ('[SIMULACIÓN · sin herramientas externas]\n'+specialties[agent.id]+
-            '\n\nObjetivo: '+prompt[:600]+'\n\nFuentes autorizadas:\n'+
-            (snippets or 'No hay conocimiento verificado relevante en este ámbito.')+
-            '\n\nPropuesta: '+proposals[agent.id]+' No se han concedido permisos ni ejecutado acciones externas.')
 
 
 

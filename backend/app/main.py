@@ -14,6 +14,7 @@ from sqlalchemy import select, text, or_, and_, delete, literal, union_all
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from .adapter import draft
 from .dispatch import route, authorized_members
 from .db import session, now, uid
 from .models import (Agent, User, LoginSession, Project, Membership, Document,
@@ -21,7 +22,7 @@ from .models import (Agent, User, LoginSession, Project, Membership, Document,
 from .security import (current_user, require_owner, agent_access, project_access,
     scope_access, visibility, password_ok, DUMMY_HASH, make_session, token_hash)
 from .core import (serialize, event, create_document, propose_version,
-                   approve_version, context, simulated_reply)
+                   approve_version, context)
 
 app = FastAPI(title='Oficina IA · MVP local', version='0.1.0', docs_url='/api/docs', openapi_url='/api/openapi.json')
 attempts = defaultdict(deque)
@@ -421,9 +422,9 @@ def messages(conversation_id: str,user: User = Depends(current_user),db: Session
 def send_message(conversation_id: str,data: MessageInput,user: User = Depends(current_user),db: Session = Depends(session)):
     c=conversation_access(db,user,conversation_id)
     ctx=context(db,user,c.agent_id,c.project_id,data.content,rank_notes=True)
-    reply=simulated_reply(db.get(Agent,c.agent_id),data.content,ctx)
+    reply,cited=draft(c.agent_id,data.content,ctx['sources'])
     human=Message(conversation_id=c.id,role='user',content=data.content)
-    answer=Message(conversation_id=c.id,role='assistant',content=reply,sources=[s for s in ctx['sources'] if s['kind']!='history'])
+    answer=Message(conversation_id=c.id,role='assistant',content=reply,sources=cited)
     db.add_all([human,answer])
     # Automatically recorded working notes remain PROPOSALS, not instructions.
     db.add(Knowledge(scope='agent',agent_id=c.agent_id,kind='observation',
@@ -459,7 +460,7 @@ def new_task(data: TaskInput,idempotency_key: str = Header(min_length=8,max_leng
     project_access(db,user,data.project_id,'xip',propose=True)
     if data.requested_agent_id or data.interval_hours:
         require_owner(user)
-    if not route(data,authorized_members(db,data.project_id)):
+    if not route(data,authorized_members(db,data.project_id)).agents:
         raise HTTPException(422,'Falta autorización para un especialista necesario en este proyecto')
     due=now()+timedelta(hours=data.interval_hours) if data.interval_hours else None
     key=hashlib.sha256((user.id+':'+idempotency_key).encode()).hexdigest()
@@ -484,7 +485,7 @@ def schedule_state(task_id: str,data: ScheduleState,user: User = Depends(current
     plan=db.scalar(select(Task).where(Task.id==task_id).with_for_update())
     if not plan or not plan.interval_hours:
         raise HTTPException(404,'Programación no encontrada')
-    if data.enabled and not route(plan,authorized_members(db,plan.project_id)):
+    if data.enabled and not route(plan,authorized_members(db,plan.project_id)).agents:
         raise HTTPException(403,'Revisa los permisos del proyecto')
     if data.enabled != bool(plan.next_run_at):
         plan.next_run_at=now()+timedelta(hours=plan.interval_hours) if data.enabled else None

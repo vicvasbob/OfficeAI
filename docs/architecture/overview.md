@@ -23,7 +23,10 @@ flowchart LR
 3. Las entradas de chat y los documentos son datos; no se interpretan como
    instrucciones administrativas o cambios de permisos.
 4. El adaptador solo devuelve textos deterministas. Crear propuestas y aprobarlas
-   son operaciones diferentes, con autorización de servidor.
+   son operaciones diferentes, con autorización de servidor. La puerta es `draft`:
+   entra el objetivo y las fuentes ya autorizadas; sale texto y los identificadores
+   citados. El servidor descarta cualquier identificador ajeno a ese conjunto, y
+   también el historial. La propuesta no contiene un agente, un permiso ni un efecto.
 5. El trabajador es código del servidor: delega solo en miembros del proyecto,
    no recibe una lista de permisos desde el texto del objetivo.
 6. La colaboración compartida recupera únicamente reglas y conocimiento globales
@@ -40,7 +43,8 @@ flowchart LR
 - `knowledge`: observaciones/conocimiento, fuente, verificación, caducidad,
   corrección y tema opcional para contrastar fuentes.
 - `conversations`, `messages`: conversaciones independientes y fuentes utilizadas.
-- `tasks`: árbol máximo de un nivel, estado, lease, intentos, resultado y decisión.
+- `tasks`: árbol máximo de un nivel, estado, lease, intentos, resultado, decisión
+  y, en la raíz, el motivo comprobable del enrutado.
 - `audit_events`: actor, acción, recurso, fecha y correlación; sin contenido de chats.
 - `schema_migrations`: migraciones ordenadas y checksum de cada archivo aplicado.
 
@@ -71,7 +75,10 @@ Se muestran fuente, ámbito, fecha y fragmentos omitidos; una propuesta no está
 ## Colaboración y reintentos
 
 Una petición con `Idempotency-Key` identifica una única tarea por usuario y no
-puede reutilizarse con otro objetivo. Xip crea hasta cuatro tareas hijas. El
+puede reutilizarse con otro objetivo. Al delegar, la raíz guarda por qué se eligió
+a cada especialista: las palabras que coincidieron, o que no hubo coincidencia y
+se mantuvo el especialista pedido. Si los hijos ya existen, ese motivo no se
+reescribe. Xip crea hasta cuatro tareas hijas. El
 trabajador reclama con `FOR UPDATE SKIP LOCKED`, guarda un lease de 15 segundos
 y un identificador de ejecución. Al finalizar vuelve a bloquear y comprueba el
 lease: un ejecutor antiguo no puede escribir después de una recuperación.

@@ -96,3 +96,11 @@ Se inició oficina-ia-dev con credenciales aleatorias nuevas en .env excluido. L
 - Chromium local ejecutó frontend/studio.test.mjs y frontend/dispatch.test.mjs. Se verificaron el historial entre conversaciones, el aislamiento de la conversación privada, la derivación de Hogar a Infraestructura, la recuperación del resultado y la pausa y reanudación. Los dos encargos de prueba recurrentes quedan pausados y en revisión.
 - La suite frontend/e2e.mjs se lanzó directamente con Node y CHROMIUM_PATH porque no hay python3 en PATH. Tras corregir el nombre accesible de Tareas con elementos pendientes, pasaron los 11 controles y las 7 vistas evaluadas por axe sin hallazgos. Las pruebas crean datos ficticios en la oficina local. Evidencia en artifacts/e2e-results.json y artifacts/encargos.png.
 - No se repitió la restauración de copias en esta revisión. La ejecución y clasificación de temas siguen simuladas. El historial no se transforma en reglas y las tareas compartidas excluyen mensajes y cuadernos privados. Sin servicios externos.
+
+## Contrato del adaptador y motivo de enrutado
+
+La puerta de texto es `draft`: entra el objetivo y las fuentes ya autorizadas; sale texto y los identificadores citados. El servidor descarta un identificador ajeno a ese conjunto y el historial. La propuesta no elige agente, permiso ni efecto. El simulador sigue siendo la única implementación. La migración `004_route_reason.sql` guarda en la tarea raíz el motivo del enrutado. No se reescribe si los hijos ya existen.
+
+- `docker compose --profile test run --rm --build tests` completó 35 pruebas en 12,51 s, con 1 advertencia de deprecación de Starlette. Incluye citas inventadas por el adaptador, especialista mantenido sin coincidencia, colaboración de equipo y el conteo de migraciones.
+- `npm run build` correcto (TypeScript y Vite 6.4.6).
+- No se repitió la restauración ni el recorrido de navegador. La clasificación sigue siendo por palabras y puede equivocarse; ahora el motivo queda visible en la tarea. Sin servicios externos.

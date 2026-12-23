@@ -12,7 +12,8 @@ from sqlalchemy.orm import aliased
 from .db import SessionLocal, uid, now
 from .models import Task, Membership, Agent, User, DocumentVersion
 from .dispatch import route, authorized_members, schedule_due
-from .core import context, simulated_reply, create_document, event
+from .adapter import draft
+from .core import context, create_document, event
 
 
 def recover_leases(db):
@@ -35,12 +36,15 @@ def claim_one():
         if not task:
             return None
         if task.parent_id is None:
-            agents=route(task,authorized_members(db,task.project_id))
+            decision=route(task,authorized_members(db,task.project_id))
+            agents=decision.agents
             requested=task.requested_agent_id
-            if requested and requested!='xip' and agents!=[requested]:
+            if requested and requested!='xip' and agents!=(requested,):
                 event(db,requested,'task.consulted_xip',task.id,task.project_id,requested,task.id)
                 db.flush()
             existing=db.scalars(select(Task).where(Task.parent_id==task.id)).all()
+            if not existing:
+                task.route_reason=decision.reason
             if not agents:
                 task.status='blocked';task.result='Falta autorización para Xip o para algún especialista necesario.'
             else:
@@ -81,8 +85,8 @@ def finish_claim(task_id,lease_id):
         principal=SimpleNamespace(id=task.user_id,role='agent',agent_id=task.agent_id)
         # A shared project result NEVER embeds an agent's private notebook.
         ctx=context(db,principal,task.agent_id,task.project_id,'',6000,include_private=False)
-        task.result=simulated_reply(db.get(Agent,task.agent_id),task.objective,ctx,shared=True)
-        task.sources=ctx['sources'];task.status='completed';task.updated_at=now()
+        task.result,task.sources=draft(task.agent_id,task.objective,ctx['sources'])
+        task.status='completed';task.updated_at=now()
         task.lease_id=None;task.lease_until=None
         event(db,task.agent_id,'task.completed',task.id,task.project_id,task.agent_id,task.parent_id)
         return True

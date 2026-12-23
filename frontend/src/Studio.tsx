@@ -122,7 +122,7 @@ export function Studio({agents,tasks,events,project,owner,online,canStart,openCh
         </select>}
         <p>{root?.objective??current?.objective??'Crea un objetivo para ver cómo Xip reparte las tareas.'}</p>
         {root&&!replay&&<>
-          {consulted&&<small>{agents.find(a=>a.id===root.requested_agent_id)?.name} consultó a Xip → {assigned.map(t=>agents.find(a=>a.id===t.agent_id)?.name).join(', ')}</small>}
+          {root.route_reason?<small>{root.route_reason}</small>:consulted&&<small>{agents.find(a=>a.id===root.requested_agent_id)?.name} consultó a Xip → {assigned.map(t=>agents.find(a=>a.id===t.agent_id)?.name).join(', ')}</small>}
           {total>0&&<><progress max={total} value={finished}/><small>{finished} de {total} aportaciones terminadas</small></>}
           <button className="text-button" onClick={()=>inspect(root.id)}>{root.status==='in_review'?'Revisar propuesta':'Ver tareas'} <ArrowRight size={14}/></button>
         </>}

@@ -1,5 +1,6 @@
 """Local routing policy. Chat text cannot specify principals or permissions."""
 import re
+from dataclasses import dataclass
 from datetime import timedelta
 from sqlalchemy import select, or_
 from .db import SessionLocal, now
@@ -12,20 +13,47 @@ DOMAINS = {
     'seguridad': r'permisos?|privacidad|seguridad|accesos?|contraseñas?|riesgos?',
     'desarrollo': r'código|desarrollo|programación|software|frontend|backend|api|bugs?',
 }
+NAMES = {
+    'xip': 'Xip', 'hogar': 'Hogar', 'infraestructura': 'Infraestructura',
+    'seguridad': 'Seguridad', 'desarrollo': 'Desarrollo',
+}
+
+
+@dataclass(frozen=True)
+class Route:
+    agents: tuple
+    reason: str
+
+
+def _label(words):
+    label = ', '.join(dict.fromkeys(words))
+    return label if len(label) <= 120 else label[:117].rstrip() + '…'
 
 
 def route(task, members):
-    available = sorted(members - {'xip'})
+    """Return specialists and a checkable reason. An empty route grants nothing."""
+    available = tuple(sorted(members - {'xip'}))
     requested = task.requested_agent_id
     if 'xip' not in members or (requested and requested not in members):
-        return []
-    if not requested:  # Existing team collaboration
-        return available
-    found = [aid for aid, pattern in DOMAINS.items()
-             if re.search(r'\b(?:'+pattern+r')\b', task.objective.casefold())]
-    if not found:
-        return available if requested == 'xip' else [requested]
-    return found if set(found) <= members else []
+        return Route((), 'Falta autorización para Xip o para el especialista pedido.')
+    if not requested:
+        return Route(available, 'Colaboración de equipo: todos los especialistas autorizados, sin clasificar un tema.')
+    hits = []
+    for aid, pattern in DOMAINS.items():
+        found = re.findall(r'\b(?:'+pattern+r')\b', task.objective.casefold())
+        if found:
+            hits.append((aid, found))
+    if not hits:
+        if requested == 'xip':
+            return Route(available, 'Sin coincidencia; Xip reparte al equipo autorizado.')
+        return Route((requested,), 'Sin coincidencia; se mantuvo ' + NAMES.get(requested, requested) + '.')
+    agents = tuple(aid for aid, _ in hits)
+    label = _label(word for _, found in hits for word in found)
+    if set(agents) <= set(members):
+        if requested != 'xip' and agents != (requested,):
+            return Route(agents, 'Enrutado por: ' + label + '. Consultó a Xip; no se mantuvo ' + NAMES.get(requested, requested) + '.')
+        return Route(agents, 'Enrutado por: ' + label + '.')
+    return Route((), 'Falta autorización para un especialista necesario.')
 
 
 def authorized_members(db, project_id):
@@ -39,7 +67,7 @@ def schedule_due():
         due=db.scalars(select(Task).where(Task.next_run_at<=stamp)
             .order_by(Task.next_run_at).limit(25).with_for_update(skip_locked=True)).all()
         for plan in due:
-            if not route(plan, authorized_members(db, plan.project_id)):
+            if not route(plan, authorized_members(db, plan.project_id)).agents:
                 plan.next_run_at=None
                 event(db,'worker','schedule.paused',plan.id,plan.project_id,'xip',plan.id)
                 continue
