@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useState,type CSSProperties} from 'react'
 import {ArrowRight,Pause,Play,Plus,Send,RotateCcw} from 'lucide-react'
 import type {Agent,Task,EventRow,Project} from './api'
 import {previewBot} from './telegram'
@@ -10,12 +10,37 @@ const labels:Record<string,string> = {
   in_progress:'Trabajando', blocked:'Bloqueado', permission_blocked:'Bloqueado',
   completed:'Terminado', in_review:'En revisión', failed:'Fallido'
 }
-const positions=[[50,50],[21,25],[79,25],[21,75],[79,75]]
+const order=['xip','hogar','infraestructura','seguridad','desarrollo']
+const positions=[[50,50],[28,24],[72,24],[28,76],[72,76]]
+const rooms=[
+  {id:'hogar',label:'Hogar',zone:'nw'},
+  {id:'infraestructura',label:'Infra',zone:'ne'},
+  {id:'xip',label:'Mesa',zone:'center'},
+  {id:'seguridad',label:'Seguridad',zone:'sw'},
+  {id:'desarrollo',label:'Código',zone:'se'},
+]
 type Props={
   agents:Agent[], tasks:Task[], events:EventRow[], project?:Project,
   canStart:boolean, owner:boolean, online:boolean,
   openChat:(id:string)=>void, start:()=>void, inspect:(id:string)=>void
 
+}
+
+function PixelPerson({agent,working}:{agent:Agent;working:boolean}){
+  return <svg className={'pixel-person'+(working?' walking':'')} viewBox="0 0 16 16" width="42" height="42" aria-hidden="true">
+    <rect x="4" y="1" width="8" height="3" fill="#2c241c"/>
+    <rect x="5" y="3" width="6" height="5" fill="#efc7a6"/>
+    <rect className="eye" x="6" y="5" width="1" height="1" fill="#2c241c"/>
+    <rect className="eye" x="9" y="5" width="1" height="1" fill="#2c241c"/>
+    <rect x="4" y="8" width="8" height="4" fill={agent.color}/>
+    <rect className="leg l" x="5" y="12" width="2" height="3" fill="#3d342c"/>
+    <rect className="leg r" x="9" y="12" width="2" height="3" fill="#3d342c"/>
+    {agent.id==='hogar'&&<rect x="3" y="0" width="3" height="2" fill="#3f8f55"/>}
+    {agent.id==='infraestructura'&&<><rect x="3" y="4" width="2" height="2" fill={agent.color}/><rect x="11" y="4" width="2" height="2" fill={agent.color}/></>}
+    {agent.id==='seguridad'&&<rect x="5" y="4" width="6" height="1" fill="#2c241c"/>}
+    {agent.id==='desarrollo'&&<rect x="4" y="0" width="8" height="2" fill={agent.color}/>}
+    {agent.id==='xip'&&<rect x="4" y="8" width="8" height="1" fill="#f4e4c4"/>}
+  </svg>
 }
 
 function Bot({agent}:{agent:Agent}){
@@ -74,10 +99,23 @@ export function Studio({agents,tasks,events,project,owner,online,canStart,openCh
   return <div className="office-columns studio">
     <section className="panel">
       <div className="studio-bar"><h2>{replay?'Reproducción':'Sala de trabajo'}</h2>
-        <span>{replay?('Paso '+(index+1)+' de '+steps.length):online?'Simulación · Cada 2,5 s':'Últimos datos'}</span>
+        <span>{replay?('Paso '+(index+1)+' de '+steps.length):online?'Pixel · el paso sigue la tarea':'Últimos datos'}</span>
       </div>
-      <div className={'floor '+(online||replay?'':'disconnected')}>
-        <div className="carpet"/>
+      <div className={'floor pixel '+(online||replay?'':'disconnected')}>
+        <div className="rooms">
+          {rooms.map(room=>{
+            const working=state(room.id)==='in_progress'
+            return <div key={room.id} className={'room '+room.zone+(working?' working':'')} aria-hidden="true">
+              <span>{room.label}</span>
+              {room.id==='hogar'&&<i className="prop window"/>}
+              {room.id==='hogar'&&<i className="prop plant"/>}
+              {room.id==='infraestructura'&&<i className="prop rack"><b/></i>}
+              {room.id==='seguridad'&&<i className="prop lock"/>}
+              {room.id==='desarrollo'&&<i className="prop terminal"/>}
+              {room.id==='xip'&&<i className="prop table"/>}
+            </div>
+          })}
+        </div>
         <svg className="trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {agents.map((a,i)=>{
             if(!i||!positions[i]||!agents.some(x=>x.id==='xip')||(!members.includes(a.id)&&!state(a.id)))return null
@@ -85,17 +123,19 @@ export function Studio({agents,tasks,events,project,owner,online,canStart,openCh
             return <path key={a.id} className={state(a.id)} d={'M50 50 Q'+x+' 50 '+x+' '+y}/>
           })}
         </svg>
-        {[0,1].map(n=><svg key={n} className={'fern fern'+n} viewBox="0 0 64 70" aria-hidden="true">
-          <ellipse cx="32" cy="58" rx="22" ry="7" fill="#293d3020"/>
-          <path d="M16 36h32l-5 22q-11 5-22 0z" fill="#c67b52"/>
-          {[-60,-30,0,30,60].map(angle=><ellipse key={angle} cx="32" cy="24" rx="7" ry="19" transform={'rotate('+angle+' 32 41)'} fill={angle%60?'#438368':'#6da273'}/>)}
-        </svg>)}
         {agents.map((a,i)=>{
-          const [left,top]=agents.length===1?[50,50]:positions[i]??[50,50]
+          if(!i||state(a.id)!=='in_progress'||!positions[i])return null
+          const [x,y]=positions[i]
+          return <span key={a.id} className="courier" style={{'--tx':x+'%','--ty':y+'%'} as CSSProperties} aria-hidden="true"/>
+        })}
+        {agents.map((a,i)=>{
+          const slot=agents.length===1?order.indexOf(a.id):i
+          const [left,top]=positions[slot]??[50,50]
+          const working=state(a.id)==='in_progress'
           return <button key={a.id} style={{left:left+'%',top:top+'%'}} className={'pod '+state(a.id)}
             aria-pressed={a.id===active.id} onClick={()=>setFocus(a.id)}>
-            <span className="seat" style={{background:a.color}}><Avatar agent={a} size={64}/></span>
-            <span className="tabletop"><span className="laptop"/><span className="mug"/></span>
+            <span className="desk"><i className="screen"/><i className="mug"/></span>
+            <PixelPerson agent={a} working={working}/>
             <strong>{a.name}</strong><small>{status(a.id)}</small>
           </button>
         })}

@@ -104,3 +104,10 @@ La puerta de texto es `draft`: entra el objetivo y las fuentes ya autorizadas; s
 - `docker compose --profile test run --rm --build tests` completó 35 pruebas en 12,51 s, con 1 advertencia de deprecación de Starlette. Incluye citas inventadas por el adaptador, especialista mantenido sin coincidencia, colaboración de equipo y el conteo de migraciones.
 - `npm run build` correcto (TypeScript y Vite 6.4.6).
 - No se repitió la restauración ni el recorrido de navegador. La clasificación sigue siendo por palabras y puede equivocarse; ahora el motivo queda visible en la tarea. Sin servicios externos.
+
+## Oficina pixel
+
+La sala de trabajo es un plano pixel con cinco secciones: Hogar, Infra, Mesa, Seguridad y Código. El personaje camina y un documento recorre el pasillo solo si la tarea está en curso. No se simula una herramienta externa.
+
+- `npm run build` correcto.
+- `frontend/studio.test.mjs` con Chrome local: PASS. Cinco puestos, un rastro activo, reproducción, proyecto vacío y vista de un agente. Sin desbordamiento a 1440, 1024, 390 y 320 px. Axe sin hallazgos en la vista evaluada.
