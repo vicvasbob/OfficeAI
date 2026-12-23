@@ -11,7 +11,9 @@ const labels:Record<string,string> = {
   completed:'Terminado', in_review:'En revisión', failed:'Fallido'
 }
 const order=['xip','hogar','infraestructura','seguridad','desarrollo']
-const positions=[[50,48],[24,30],[76,30],[24,72],[76,72]]
+const seats:Record<string,[number,number]>={
+  hogar:[14,30], infraestructura:[37,30], seguridad:[14,70], desarrollo:[37,70], xip:[50,48],
+}
 type Props={
   agents:Agent[], tasks:Task[], events:EventRow[], project?:Project,
   canStart:boolean, owner:boolean, online:boolean,
@@ -99,24 +101,46 @@ export function Studio({agents,tasks,events,project,owner,online,canStart,openCh
   return <div className="office-columns studio">
     <section className="panel">
       <div className="studio-bar"><h2>{replay?'Reproducción':'Sala de trabajo'}</h2>
-        <span>{replay?('Paso '+(index+1)+' de '+steps.length):online?'Vista cenital · el paso sigue la tarea':'Últimos datos'}</span>
+        <span>{replay?('Paso '+(index+1)+' de '+steps.length):online?'Cubículos, reunión y descanso':'Últimos datos'}</span>
       </div>
       <div className={'floor pixel topdown '+(online||replay?'':'disconnected')}>
-        <div className="map" aria-hidden="true">
-          <i className="sign s1">Hogar</i><i className="sign s2">Infra</i>
-          <i className="sign s3">Sala</i><i className="sign s4">Seguridad</i><i className="sign s5">Código</i>
-          <i className="furn plant"/><i className="furn rack"/><i className="furn shelf"/><i className="furn screenbox"/>
-        </div>
+        <svg className="blueprint" viewBox="0 0 400 280" preserveAspectRatio="none" aria-hidden="true">
+          <rect width="400" height="280" fill="#1a120e"/>
+          <rect x="8" y="8" width="248" height="264" fill="#c4a06a"/>
+          <rect x="268" y="8" width="124" height="150" fill="#7f9bb8"/>
+          <rect x="268" y="168" width="124" height="104" fill="#e7c49a"/>
+          <rect x="248" y="118" width="24" height="36" fill="#c4a06a"/>
+          <g fill="#6b4e38" stroke="#2a2118" strokeWidth="2">
+            <rect x="24" y="36" width="58" height="16"/><rect x="118" y="36" width="58" height="16"/>
+            <rect x="24" y="150" width="58" height="16"/><rect x="118" y="150" width="58" height="16"/>
+            <rect x="176" y="96" width="52" height="14"/>
+          </g>
+          <g fill="#1d3a32"><rect x="40" y="30" width="18" height="8"/><rect x="134" y="30" width="18" height="8"/><rect x="40" y="144" width="18" height="8"/><rect x="134" y="144" width="18" height="8"/><rect className={state('xip')==='in_progress'?'glow':''} x="190" y="90" width="16" height="7"/></g>
+          <rect x="292" y="58" width="78" height="36" fill="#c4a06a" stroke="#2a2118" strokeWidth="3"/>
+          <rect x="300" y="48" width="14" height="10" fill="#8b3d55"/><rect x="348" y="48" width="14" height="10" fill="#8b3d55"/><rect x="324" y="96" width="14" height="10" fill="#8b3d55"/>
+          <rect x="278" y="186" width="52" height="16" fill="#8b3d55" stroke="#2a2118" strokeWidth="2"/>
+          <rect x="360" y="190" width="12" height="20" fill="#3f8f55" stroke="#2a2118" strokeWidth="2"/>
+          <rect className="steam" x="346" y="214" width="10" height="8" fill="#f7f1e4" stroke="#2a2118" strokeWidth="2"/>
+          <rect x="210" y="200" width="36" height="28" fill="none" stroke="#2a2118" strokeDasharray="4 3"/>
+          <text x="20" y="24" fill="#24180f" fontSize="9" fontFamily="ui-monospace,monospace">Hogar</text>
+          <text x="114" y="24" fill="#24180f" fontSize="9" fontFamily="ui-monospace,monospace">Infra</text>
+          <text x="20" y="138" fill="#24180f" fontSize="9" fontFamily="ui-monospace,monospace">Seguridad</text>
+          <text x="114" y="138" fill="#24180f" fontSize="9" fontFamily="ui-monospace,monospace">Código</text>
+          <text x="176" y="88" fill="#24180f" fontSize="9" fontFamily="ui-monospace,monospace">Xip</text>
+          <text x="286" y="28" fill="#24180f" fontSize="9" fontFamily="ui-monospace,monospace">Reunión</text>
+          <text x="278" y="184" fill="#24180f" fontSize="9" fontFamily="ui-monospace,monospace">Descanso</text>
+          <text x="206" y="196" fill="#24180f" fontSize="8" fontFamily="ui-monospace,monospace">Hueco</text>
+        </svg>
         <svg className="trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {agents.map((a,i)=>{
-            if(!i||!positions[i]||!agents.some(x=>x.id==='xip')||(!members.includes(a.id)&&!state(a.id)))return null
-            const [x,y]=positions[i]
-            return <path key={a.id} className={state(a.id)} d={'M50 50 Q'+x+' 50 '+x+' '+y}/>
+            if(!i||!seats[a.id]||!agents.some(x=>x.id==='xip')||(!members.includes(a.id)&&!state(a.id)))return null
+            const [x,y]=seats[a.id]
+            const [ox,oy]=state('xip')==='in_progress'?[82,40]:[50,48]
+            return <path key={a.id} className={state(a.id)} d={'M'+ox+' '+oy+' Q'+x+' '+oy+' '+x+' '+y}/>
           })}
         </svg>
         {agents.map((a,i)=>{
-          const slot=agents.length===1?order.indexOf(a.id):i
-          const [left,top]=positions[slot]??[50,48]
+          const [left,top]=a.id==='xip'&&agents.some(agent=>state(agent.id)==='in_progress')?[82,40]:(seats[a.id]??[50,48])
           const currentState=state(a.id)
           const bubble=bubbleFor(currentState)
           return <button key={a.id} style={{'--seat-x':left+'%','--seat-y':top+'%',left:left+'%',top:top+'%'} as CSSProperties} className={'pod '+currentState}
