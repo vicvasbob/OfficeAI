@@ -1,0 +1,76 @@
+name: oficina-ia-dev
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: oficina
+      POSTGRES_USER: oficina
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init_env.py}
+    volumes:
+      - office_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U oficina -d oficina]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    networks: [office]
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment: &backend_env
+      DATABASE_URL: postgresql+psycopg://oficina:${POSTGRES_PASSWORD}@db:5432/oficina
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-propietario}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run scripts/init_env.py}
+      APP_MODE: development
+    command: [sh, -c, "python -m app.migrate && python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log"]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    networks: [office]
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment: *backend_env
+    command: [python, -m, app.worker]
+    depends_on:
+      api: {condition: service_healthy}
+    mem_limit: 256m
+    networks: [office]
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports: ["127.0.0.1:${OFFICE_PORT:-38080}:80"]
+    depends_on:
+      api: {condition: service_healthy}
+    mem_limit: 128m
+    networks: [office, front]
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      <<: *backend_env
+      DATABASE_URL: postgresql+psycopg://oficina:${POSTGRES_PASSWORD}@db:5432/oficina_test
+      APP_MODE: test
+      ADMIN_PASSWORD: test-password-only-not-a-real-secret
+    command: [pytest, -q, -p, no:cacheprovider, tests]
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [office]
+networks:
+  office:
+    internal: true
+  front:
+    driver: bridge
+volumes:
+  office_pg:
