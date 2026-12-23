@@ -107,7 +107,7 @@ La puerta de texto es `draft`: entra el objetivo y las fuentes ya autorizadas; s
 
 ## Oficina pixel
 
-La sala es un plano: ala de trabajo con un cubículo y mesa por departamento, sala de reunión y descanso, más un hueco para otro departamento. Si hay trabajo, el especialista camina a su mesa y Xip pasa a la reunión. El dibujo es propio; no copia las ilustraciones de referencia ni simula una herramienta externa.
+La sala ya no dibuja líneas hacia Xip. Los agentes caminan por el plano: teclean en su mesa, se juntan en la reunión y los que no tienen trabajo pasan por el descanso. El paso sigue el estado real de la tarea.
 
 - `npm run build` correcto.
 - `frontend/studio.test.mjs` con Chrome local: PASS. Cinco puestos, un rastro activo, reproducción, proyecto vacío y vista de un agente. Sin desbordamiento a 1440, 1024, 390 y 320 px. Axe sin hallazgos en la vista evaluada.

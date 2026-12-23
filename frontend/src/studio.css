@@ -32,17 +32,18 @@
 .bay.busy .pc,.bay.busy .rack {animation:write .7s steps(2) infinite}
 .seat-desk {width:36px;height:10px;background:#8b5a34;border:2px solid #2a2118;box-shadow:inset 6px 2px 0 #1d3a32}
 .pod.in_progress .seat-desk {box-shadow:inset 6px 2px 0 #8fd9bf;animation:write .6s steps(2) infinite}
-.trails {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#4e6a58;stroke-dasharray:4 4;stroke-width:3;stroke-linecap:butt;z-index:1}
-.trails path {vector-effect:non-scaling-stroke}
-.trails .in_progress {stroke:#143c2c;stroke-width:4;animation:travel .8s steps(4) infinite}
-.trails .completed {stroke:#2f6a4c;stroke-dasharray:none}
+
 .pod {display:flex;align-items:center;flex-direction:column;position:absolute;z-index:3;transform:translate(-50%,-30%);background:transparent;border:none;border-radius:0;padding:0;gap:1px;width:108px;max-width:22%}
-.pod.in_progress {animation:arrive 1.2s steps(6) 1 both}
+.pod.moving {z-index:5}
+.pod.moving .pixel-person {animation:pace .32s steps(2) infinite}
+.pod.face-left .pixel-person {transform:scaleX(-1)}
 .pod:hover {transform:translate(-50%,calc(-20% - 4px))}
 .pixel-person {position:relative;z-index:1;display:block;shape-rendering:crispEdges;image-rendering:pixelated;background:transparent;border:0}
 .pixel-person .eye,.pixel-person .arm {transform-box:fill-box;transform-origin:center}
 .pixel-person .eye {animation:blink 3.2s steps(2) infinite}
-.pod.in_progress .arm {animation:typearm .4s steps(2) infinite}
+.pod.moving .pixel-person {animation:pace .32s steps(2) infinite}
+.pod.typing .arm {animation:typearm .35s steps(2) infinite}
+.pod.face-left .pixel-person {transform:scaleX(-1)}
 .say {position:absolute;top:-18px;z-index:4;min-width:18px;padding:1px 4px;background:#f7f1e4;color:#24180f;border:2px solid #2a2118;box-shadow:2px 2px 0 #2a2118;font-style:normal;font-family:ui-monospace,"Courier New",monospace;font-size:11px;font-weight:700}
 .pod strong,.pod small {position:relative;z-index:2;max-width:100px;overflow-wrap:anywhere;text-align:center;background:#1e1e2e;color:#f4e4c4;border:2px solid #0a0a14;padding:1px 4px;font-size:10px;font-family:ui-monospace,"Courier New",monospace;border-radius:0;box-shadow:2px 2px 0 #0a0a14}
 .pod small {font-size:9px;border-top:0;padding-top:0;box-shadow:2px 2px 0 #0a0a14}

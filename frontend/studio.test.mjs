@@ -28,7 +28,11 @@ try {
  })
  await page.goto('http://127.0.0.1:38080')
  await expect(page.locator('.pod')).toHaveCount(5)
- await expect(page.locator('.trails .in_progress')).toHaveCount(1)
+ await expect(page.locator('.trails path')).toHaveCount(0)
+  const before=await page.locator('.pod.in_progress').first().evaluate(el=>el.style.left)
+  await page.waitForTimeout(1600)
+  const after=await page.locator('.pod.in_progress').first().evaluate(el=>el.style.left)
+  expect(before).not.toBe(after)
  await fs.mkdir('../artifacts',{recursive:true})
  for(const a of agents){
    await page.locator('.pod').filter({hasText:a.name}).click()

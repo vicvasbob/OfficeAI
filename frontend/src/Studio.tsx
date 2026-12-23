@@ -1,4 +1,4 @@
-import {useEffect,useState,type CSSProperties} from 'react'
+import {useEffect,useRef,useState,type CSSProperties} from 'react'
 import {ArrowRight,Pause,Play,Plus,Send,RotateCcw} from 'lucide-react'
 import type {Agent,Task,EventRow,Project} from './api'
 import {previewBot} from './telegram'
@@ -11,9 +11,13 @@ const labels:Record<string,string> = {
   completed:'Terminado', in_review:'En revisión', failed:'Fallido'
 }
 const order=['xip','hogar','infraestructura','seguridad','desarrollo']
-const seats:Record<string,[number,number]>={
-  hogar:[14,30], infraestructura:[37,30], seguridad:[14,70], desarrollo:[37,70], xip:[50,48],
+type Spot={x:number,y:number,moving:boolean,face:number}
+const desk:Record<string,{x:number,y:number}>={
+  hogar:{x:14,y:32}, infraestructura:{x:37,y:32}, seguridad:{x:14,y:72}, desarrollo:{x:37,y:72}, xip:{x:50,y:50},
 }
+const meet={x:80,y:40}
+const lounge={x:84,y:78}
+const door={x:62,y:48}
 type Props={
   agents:Agent[], tasks:Task[], events:EventRow[], project?:Project,
   canStart:boolean, owner:boolean, online:boolean,
@@ -37,6 +41,12 @@ function TopDown({agent,working}:{agent:Agent;working:boolean}){
     <rect className="eye" x="6" y="6" width="1" height="1" fill="#2c241c"/>
     <rect className="eye" x="9" y="6" width="1" height="1" fill="#2c241c"/>
   </svg>
+}
+function aim(from:{x:number,y:number},to:{x:number,y:number}){
+  const same=(from.x<60)===(to.x<60)
+  if(same||Math.hypot(from.x-to.x,from.y-to.y)<3)return to
+  if(Math.hypot(from.x-door.x,from.y-door.y)>2.2)return door
+  return to
 }
 function bubbleFor(status:string){
   if(status==='blocked'||status==='permission_blocked')return '...'
@@ -66,6 +76,8 @@ export function Studio({agents,tasks,events,project,owner,online,canStart,openCh
   const roots=tasks.filter(t=>!t.parent_id)
   const root=roots.find(t=>t.id===choice)??roots.find(t=>['in_progress','pending'].includes(t.status))??roots[0]
   const group=root?tasks.filter(t=>t.id===root.id||t.parent_id===root.id):tasks
+  const [spots,setSpots]=useState<Record<string,Spot>>({})
+  const live=useRef<Record<string,string>>({})
   const [recording,record]=useState<EventRow[]|null>(null)
   const steps=recording??events.filter(e=>root&&e.project_id===project?.id&&e.correlation_id===root.id&&e.action.startsWith('task.')).reverse()
   const replay=frame!==null
@@ -87,6 +99,41 @@ export function Studio({agents,tasks,events,project,owner,online,canStart,openCh
     const s=state(id)
     return s==='in_progress'&&id==='xip'?'Coordinando':labels[s]||(members.includes(id)?'Disponible':'Fuera del proyecto')
   }
+  live.current=Object.fromEntries(agents.map(a=>[a.id,state(a.id)]))
+  useEffect(()=>{
+    if(replay)return
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer=window.setInterval(()=>{
+      const beat=Math.floor(Date.now()/2800)%4
+      const now=live.current
+      const workers=Object.entries(now).filter(([id,st])=>st==='in_progress'&&id!=='xip').map(([id])=>id)
+      setSpots(prev=>{
+        const next={...prev}
+        for(const id of Object.keys(desk)){
+          if(!agents.some(a=>a.id===id))continue
+          const st=now[id]||''
+          const home=desk[id]
+          let goal=home
+          if(st==='in_review')goal=meet
+          else if(st==='in_progress'){
+            if(beat===1&&id==='xip'&&workers[0])goal=desk[workers[0]]
+            else if(beat===2)goal=id==='xip'?meet:{x:meet.x-8+(id.length%5)*3,y:meet.y+4}
+            else goal=home
+          }else if(!st||st==='pending'||st==='completed'){
+            if(beat===3)goal=lounge
+          }
+          const cur=next[id]??{...home,moving:false,face:1}
+          const hop=aim(cur,goal)
+          const dx=hop.x-cur.x,dy=hop.y-cur.y
+          const dist=Math.hypot(dx,dy)
+          if(dist<1.1||reduced)next[id]={x:hop.x,y:hop.y,moving:false,face:cur.face}
+          else next[id]={x:cur.x+dx/dist*1.7,y:cur.y+dy/dist*1.7,moving:true,face:dx<-0.15?-1:1}
+        }
+        return next
+      })
+    },90)
+    return()=>window.clearInterval(timer)
+  },[replay,agents])
   useEffect(()=>{
     if(!playing||frame===null)return
     if(frame>=steps.length-1){play(false);return}
@@ -131,23 +178,16 @@ export function Studio({agents,tasks,events,project,owner,online,canStart,openCh
           <text x="278" y="184" fill="#24180f" fontSize="9" fontFamily="ui-monospace,monospace">Descanso</text>
           <text x="206" y="196" fill="#24180f" fontSize="8" fontFamily="ui-monospace,monospace">Hueco</text>
         </svg>
-        <svg className="trails" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {agents.map((a,i)=>{
-            if(!i||!seats[a.id]||!agents.some(x=>x.id==='xip')||(!members.includes(a.id)&&!state(a.id)))return null
-            const [x,y]=seats[a.id]
-            const [ox,oy]=state('xip')==='in_progress'?[82,40]:[50,48]
-            return <path key={a.id} className={state(a.id)} d={'M'+ox+' '+oy+' Q'+x+' '+oy+' '+x+' '+y}/>
-          })}
-        </svg>
-        {agents.map((a,i)=>{
-          const [left,top]=a.id==='xip'&&agents.some(agent=>state(agent.id)==='in_progress')?[82,40]:(seats[a.id]??[50,48])
+        {agents.map(a=>{
+          const home=desk[a.id]??{x:50,y:50}
+          const spot=replay?{...home,moving:false,face:1}:(spots[a.id]??{...home,moving:false,face:1})
           const currentState=state(a.id)
-          const bubble=bubbleFor(currentState)
-          return <button key={a.id} style={{'--seat-x':left+'%','--seat-y':top+'%',left:left+'%',top:top+'%'} as CSSProperties} className={'pod '+currentState}
+          const working=currentState==='in_progress'&&!spot.moving
+          const bubble=spot.moving?'':bubbleFor(currentState)||(working?'':'')
+          return <button key={a.id} style={{left:spot.x+'%',top:spot.y+'%'} as CSSProperties} className={'pod '+currentState+(spot.moving?' moving':'')+(working?' typing':'')+(spot.face<0?' face-left':'')}
             aria-pressed={a.id===active.id} onClick={()=>setFocus(a.id)}>
-            {bubble&&<em className="say">{bubble}</em>}
-            <span className="seat-desk" aria-hidden="true"/>
-            <TopDown agent={a} working={currentState==='in_progress'}/>
+            {(bubble||working)&&<em className="say">{bubble||'...'}</em>}
+            <TopDown agent={a} working={working}/>
             <strong>{a.name}</strong><small>{status(a.id)}</small>
           </button>
         })}
