@@ -34,7 +34,10 @@ flowchart LR
 
 ## Modelo persistente
 
-- `agents`: cinco perfiles lógicos, no cinco modelos ni cinco contenedores.
+- `agents`: cinco perfiles iniciales y altas del propietario vía `POST /api/agents`.
+  Nombre único, función, departamento, color y términos literales. El servidor
+  asigna el identificador y, solo si se indica `project_id`, crea en la misma
+  transacción la pertenencia y su evento. No se crean cuentas ni procesos.
 - `users`, `login_sessions`: identidad, vínculo del principal y sesiones revocables.
 - `projects`, `memberships`: ámbitos compartidos y permiso explícito de propuesta.
 - `documents`, `document_versions`: raíces de reglas/decisiones y sus versiones.
@@ -78,7 +81,9 @@ Una petición con `Idempotency-Key` identifica una única tarea por usuario y no
 puede reutilizarse con otro objetivo. Al delegar, la raíz guarda por qué se eligió
 a cada especialista: las palabras que coincidieron, o que no hubo coincidencia y
 se mantuvo el especialista pedido. Si los hijos ya existen, ese motivo no se
-reescribe. Xip crea hasta cuatro tareas hijas. El
+reescribe. Xip crea una tarea por especialista seleccionado (hasta 31 por
+proyecto). Los términos de perfiles nuevos solo participan en proyectos
+autorizados; los dominios originales siguen exigiendo sus permisos. El
 trabajador reclama con `FOR UPDATE SKIP LOCKED`, guarda un lease de 15 segundos
 y un identificador de ejecución. Al finalizar vuelve a bloquear y comprueba el
 lease: un ejecutor antiguo no puede escribir después de una recuperación.

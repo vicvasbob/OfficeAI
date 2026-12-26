@@ -111,3 +111,31 @@ La sala ya no dibuja líneas hacia Xip. Los agentes caminan por el plano: teclea
 
 - `npm run build` correcto.
 - `frontend/studio.test.mjs` con Chrome local: PASS. Cinco puestos, un rastro activo, reproducción, proyecto vacío y vista de un agente. Sin desbordamiento a 1440, 1024, 390 y 320 px. Axe sin hallazgos en la vista evaluada.
+
+## Alta de especialistas desde la oficina
+
+El propietario puede crear perfiles con nombre y función, color, departamento y palabras clave opcionales. La migración 005 conserva los perfiles existentes. La pertenencia al proyecto activo requiere marcar la casilla. Cada proyecto admite hasta 32 agentes y la oficina añade salas de cuatro especialistas con Xip disponible en todas.
+
+- `docker compose --profile test run --rm --build tests`: 37 superadas en 11,70 s, con una advertencia de Starlette. Incluye chat privado, control de altas, nombres duplicados, asignación por término y reparto entre cinco especialistas.
+- `npm ci` y `npm run build` correctos. `frontend/studio.test.mjs` en Chrome con API simulada: PASS. Alta del sexto perfil a 320 px, selección automática de su puesto, cambio de sala, chat privado y restricción por rol. Axe sin hallazgos en la vista evaluada.
+- Actualizados API, worker y web de `oficina-ia-dev`. La API está saludable y la publicación sigue en `127.0.0.1:38080`.
+- `frontend/e2e.mjs` directamente con Node y Chrome local (sin Python 3 disponible en PATH): 11 controles superados contra la oficina local, sin errores JavaScript ni hallazgos axe en las siete vistas evaluadas.
+- No se repitió la restauración. El perfil es lógico, el simulador usa textos deterministas y la clasificación personalizada compara términos literales. Esta entrega permite crear perfiles y gestionar sus permisos; no incluye editar ni borrar perfiles.
+
+## Rediseño visual · validación en curso
+
+- Se reorganizó la portada con resumen del proyecto, revisión navegable, navegación «Más» móvil, plano interactivo, ficha y selección de equipo. El resumen calcula miembros visibles autorizados y agentes únicos con tareas `in_progress`.
+- La suite `frontend/studio.test.mjs` usa V2 ficticio: cinco miembros, dos agentes trabajando, una raíz propia en revisión y otra raíz ajena. Comprueba el contador, filtro hacia la revisión propia, lista/tablero, zoom, selección de equipo, borrador del chat lateral al cerrar/abrir y ausencia de scroll horizontal en 1440, 1366, 1024, 390 y 320 px. Se observa el movimiento normal antes de activar `prefers-reduced-motion`.
+- Capturas del V2 en `artifacts/visual/entrega-1/iteracion-12/` (viewport y página completa). Revisadas visualmente 1366×768, 390×844 y 320×568; el visor conserva al menos 240 px visibles por encima de la barra inferior a 320 px. Build Vite/TypeScript correcto; `node studio.test.mjs` terminó `PASS studio`, sin errores JavaScript ni infracciones axe.
+- La escena sigue siendo una maqueta SVG de vista superior, no una oficina isométrica final. El V2 demuestra composición básica; no se ha cerrado la matriz V1–V8, los 32 perfiles, cruces de ámbitos, estados de fallo/desconexión, teclado completo ni cierre/foco del chat.
+- Se inició la persistencia de apariencia (migración 006 y validación de opciones del servidor) antes de cerrar las entregas 1–4. `docker compose --profile test run --rm --build tests`: 38 pruebas superadas y una advertencia deprecada de Starlette. La personalización todavía requiere pruebas de navegador con recarga y una revisión visual independiente.
+- **Estado:** entrega 1 abierta; entregas 2–5 pendientes de completar. No interpretar las capturas o el PASS de `studio.test.mjs` como aceptación integral del plan.
+
+## Rediseño visual · validación posterior
+
+- Capturas V1 (un solo Xip y sin tareas) en `artifacts/visual/entrega-1/iteracion-16/`; V2 en `artifacts/visual/entrega-2/iteracion-06/`. Revisadas a 1366×768, 1440×900, 1024×768, 390×844 y 320×568. La escena usa una sala isométrica SVG original: cuatro mesas, puesto de coordinación, reunión, descanso, ventanas y plantas; los botones de los agentes siguen siendo HTML accesible.
+- La suite ficticia de `frontend/studio.test.mjs` pasó `PASS studio`. Verifica V1–V8, autenticación inicial retenida, 5/6/32 miembros, ocho salas y 31 especialistas únicos, estados y conteos, recorridos muestreados hasta cinco posiciones distintas de reunión dentro del suelo, reproducción aislada, desconexión y recuperación, 409 corregible, ámbitos y borradores por agente/proyecto, borrado al cerrar sesión, restricciones del agente vinculado, apariencia del agente tras recargar, fullscreen/Escape, tres ciclos de zoom/centrado, ficha y retorno de foco, controles táctiles y límites 767/768/1199/1200 px. Axe sin infracciones en los estados V2, móvil y V1 vacío comprobados.
+- `npm.cmd run build`: TypeScript y Vite correctos. `docker compose --profile test run --rm --build tests`: 38 superadas en 33,87 s; una advertencia no bloqueante de alias deprecado en Starlette.
+- Chromium local contra `127.0.0.1:38080`: `frontend/e2e.mjs` pasó 11 comprobaciones, sin errores JavaScript y sin infracciones axe en login, oficina, memoria, chat móvil, tareas, proyectos y oficina móvil. `frontend/dispatch.test.mjs`: PASS; incluye chat desde el plano, encargo, pausa/reanudación y consulta de resultado/historial. La suite se ejecutó con Node porque `python3` no está instalado; las credenciales se tomaron del `.env` solo en memoria y no se mostraron.
+- Se añadió el acceso a «Encargar o programar» también al chat flotante; al crear la colaboración desde ese panel la interfaz abre Tareas. Los diálogos ahora exponen su título como nombre accesible.
+- **Estado real:** V1–V8 y el prototipo visual tienen cobertura de navegador, pero las entregas 1–5 no se cierran aún. Falta observar ciclos completos de reunión y descanso en cada trayecto y con 32 miembros; también queda una revisión visual de Memoria, Proyectos y Actividad con textos extensos y probar teclado móvil nativo (Chromium solo usó viewport móvil). La escena es ilustración vectorial original, no sprites isométricos animados finales. Sin conectores ni acciones externas.

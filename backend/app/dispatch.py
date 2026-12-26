@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from sqlalchemy import select, or_
 from .db import SessionLocal, now
-from .models import Task, Membership
+from .models import Agent, Task, Membership
 from .core import event
 
 DOMAINS = {
@@ -12,10 +12,6 @@ DOMAINS = {
     'infraestructura': r'servidor(?:es)?|docker|red(?:es)?|infraestructura|discos?|backups?|nas',
     'seguridad': r'permisos?|privacidad|seguridad|accesos?|contraseñas?|riesgos?',
     'desarrollo': r'código|desarrollo|programación|software|frontend|backend|api|bugs?',
-}
-NAMES = {
-    'xip': 'Xip', 'hogar': 'Hogar', 'infraestructura': 'Infraestructura',
-    'seguridad': 'Seguridad', 'desarrollo': 'Desarrollo',
 }
 
 
@@ -32,33 +28,42 @@ def _label(words):
 
 def route(task, members):
     """Return specialists and a checkable reason. An empty route grants nothing."""
-    available = tuple(sorted(members - {'xip'}))
+    available = tuple(sorted(members.keys() - {'xip'}))
     requested = task.requested_agent_id
     if 'xip' not in members or (requested and requested not in members):
         return Route((), 'Falta autorización para Xip o para el especialista pedido.')
     if not requested:
         return Route(available, 'Colaboración de equipo: todos los especialistas autorizados, sin clasificar un tema.')
     hits = []
-    for aid, pattern in DOMAINS.items():
-        found = re.findall(r'\b(?:'+pattern+r')\b', task.objective.casefold())
+    # Built-in domains still require permission. Extra terms are local to the
+    # project's authorized profiles and are always literal, never regex code.
+    patterns = DOMAINS.copy()
+    for aid in available:
+        words = members[aid].keywords
+        if words:
+            patterns[aid] = '|'.join(map(re.escape, sorted(words, key=len, reverse=True)))
+    for aid, pattern in patterns.items():
+        found = re.findall(r'(?<!\w)(?:'+pattern+r')(?!\w)', task.objective.casefold())
         if found:
             hits.append((aid, found))
     if not hits:
         if requested == 'xip':
             return Route(available, 'Sin coincidencia; Xip reparte al equipo autorizado.')
-        return Route((requested,), 'Sin coincidencia; se mantuvo ' + NAMES.get(requested, requested) + '.')
+        return Route((requested,), 'Sin coincidencia; se mantuvo ' + members[requested].name + '.')
     agents = tuple(aid for aid, _ in hits)
     label = _label(word for _, found in hits for word in found)
     if set(agents) <= set(members):
         if requested != 'xip' and agents != (requested,):
-            return Route(agents, 'Enrutado por: ' + label + '. Consultó a Xip; no se mantuvo ' + NAMES.get(requested, requested) + '.')
+            return Route(agents, 'Enrutado por: ' + label + '. Consultó a Xip; no se mantuvo ' + members[requested].name + '.')
         return Route(agents, 'Enrutado por: ' + label + '.')
     return Route((), 'Falta autorización para un especialista necesario.')
 
 
 def authorized_members(db, project_id):
-    return set(db.scalars(select(Membership.agent_id).where(
-        Membership.project_id==project_id, Membership.can_propose.is_(True)).with_for_update(read=True)))
+    rows = db.scalars(select(Agent).join(Membership).where(
+        Membership.project_id==project_id, Membership.can_propose.is_(True))
+        .with_for_update(read=True, of=Membership))
+    return {agent.id: agent for agent in rows}
 
 
 def schedule_due():

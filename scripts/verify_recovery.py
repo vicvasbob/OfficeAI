@@ -116,7 +116,10 @@ print(json.dumps({'root':root,'child':child}))
             return (root,rows) if root['status']=='in_review' else None
         root,rows=until(ready,seconds=50)
         children=[t for t in rows if t['parent_id']==created['id']]
-        assert len(children)==4 and all(t['status']=='completed' for t in children)
+        expected={m['agent_id'] for m in initial['memberships']
+                  if m['project_id']=='oficina-demo' and m['can_propose'] and m['agent_id']!='xip'}
+        assert {t['agent_id'] for t in children}==expected and len(children)==len(expected)
+        assert all(t['status']=='completed' for t in children)
         recovered=next(t for t in children if t['id']==claims['child'][1])
         assert recovered['attempts']==2
         decision=[d for d in request('/documents?kind=decision') if d['id']==root['decision_id']]

@@ -85,7 +85,7 @@ def finish_claim(task_id,lease_id):
         principal=SimpleNamespace(id=task.user_id,role='agent',agent_id=task.agent_id)
         # A shared project result NEVER embeds an agent's private notebook.
         ctx=context(db,principal,task.agent_id,task.project_id,'',6000,include_private=False)
-        task.result,task.sources=draft(task.agent_id,task.objective,ctx['sources'])
+        task.result,task.sources=draft(db.get(Agent,task.agent_id),task.objective,ctx['sources'])
         task.status='completed';task.updated_at=now()
         task.lease_id=None;task.lease_until=None
         event(db,task.agent_id,'task.completed',task.id,task.project_id,task.agent_id,task.parent_id)

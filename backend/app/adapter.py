@@ -43,11 +43,10 @@ class Proposal:
     adapter: str = 'simulated'
 
 
-def request_for(agent_id, objective, sources):
-    try:
-        voice, stance = VOICES[agent_id]
-    except KeyError:
-        raise ValueError('Especialidad desconocida')
+def request_for(agent, objective, sources):
+    voice, stance = VOICES.get(agent.id, (
+        f'Soy {agent.name}. Mi función: {agent.function}',
+        f'Revisar las fuentes desde {agent.department}, documentar las dudas y presentar una propuesta para revisión.'))
     return ProposalRequest(objective=objective, sources=tuple(sources), voice=voice, stance=stance)
 
 
@@ -94,6 +93,6 @@ def accept(proposal, authorized):
     return proposal.text, cited
 
 
-def draft(agent_id, objective, sources):
+def draft(agent, objective, sources):
     """Only server door. Returns text and the authorized sources it cited."""
-    return accept(PRODUCER.propose(request_for(agent_id, objective, sources)), sources)
+    return accept(PRODUCER.propose(request_for(agent, objective, sources)), sources)

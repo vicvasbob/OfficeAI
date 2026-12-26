@@ -10,6 +10,9 @@ class Agent(Base):
     function = Column(Text, nullable=False)
     department = Column(String, nullable=False)
     color = Column(String, nullable=False)
+    keywords = Column(JSONB, nullable=False, default=list)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=now)
+    appearance = Column(JSONB, nullable=False, default=dict)
 
 
 class User(Base):

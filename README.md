@@ -1,6 +1,6 @@
 # Oficina IA
 
-MVP local en español para organizar cinco agentes lógicos, memoria, reglas,
+MVP local en español para organizar agentes lógicos, memoria, reglas,
 proyectos, conversaciones y colaboración persistente. **El adaptador es simulado**:
 no necesita claves de modelos ni se conecta a servicios reales. Los estados de
 tareas, los eventos y los cambios de memoria sí proceden de PostgreSQL.
@@ -31,10 +31,21 @@ Después abre `http://127.0.0.1:38080` en **ese equipo**. Sustituye la direcció
 accedes por otro nombre SSH. No se ha creado DNS, proxy público, VPN, portal ni
 exposición LAN para esta aplicación. No se ha cambiado Home Assistant ni n8n.
 
+## Añadir un especialista
+
+1. Como propietario, abre **La oficina → Nuevo agente**.
+2. Escribe **nombre** y **función**. Por ejemplo: «Viajes» y «Organiza itinerarios y compara rutas».
+3. Opcionalmente elige color, departamento y palabras clave, por ejemplo `tren, vuelos, alojamiento`. Si quieres que participe en el proyecto activo, marca la casilla de autorización.
+4. Pulsa **Crear agente**. La oficina abre su sala y selecciona su puesto. Ya puedes conversar sin reiniciar ni editar archivos.
+
+El agente empieza sin proyectos si no marcas la casilla. Para añadirlo después, usa **Proyectos → Editar permisos**. Al autorizarlo podrá leer y proponer, y participará en «Todo el equipo», incluidas las próximas ejecuciones de series. El alta no crea credenciales. Xip sigue siendo el coordinador.
+
+Los términos personalizados son literales, de hasta 60 caracteres cada uno (máximo 20). Se comparan sin distinguir mayúsculas y solo en proyectos autorizados. Para cubrir variantes escribe, por ejemplo, `tren, trenes`. El simulador usa la función como presentación; no entrena un modelo.
+
 ## Qué puedes hacer
 
-- **Oficina:** explorar Xip, Hogar, Infraestructura, Seguridad y Desarrollo.
-  Las conexiones visuales se activan al existir tareas realmente en curso.
+- **Oficina:** explorar Xip, Hogar, Infraestructura, Seguridad, Desarrollo y los
+  nuevos especialistas. Cada sala tiene cuatro puestos y acceso a Xip.
 - **Conversaciones:** hablar con el adaptador determinista de cada agente,
   consultar las fuentes y ver su contexto; elegir conversación privada o proyecto.
   Las notas automáticas quedan como propuestas privadas, no como instrucciones.
@@ -81,7 +92,8 @@ versionada en Memoria. Un reinicio conserva su contenido y la tarea.
 
 Detalles: [arquitectura](docs/architecture/overview.md),
 [decisiones técnicas](docs/decisions/001-mvp-local.md) y
-[progreso y aceptación](docs/progress.md).
+[progreso y aceptación](docs/progress.md) y
+[plan de rediseño visual](docs/PLAN_REDISENO_VISUAL.md).
 
 ## Pruebas
 
@@ -134,7 +146,8 @@ instaladas para este prototipo.
 Un especialista puede recalcular un resultado tras una caída, pero un lease
 obsoleto no puede confirmarlo: resultado y evento se guardan atómicamente. No se
 afirma exactly-once para futuras herramientas externas; esas integraciones aún
-no existen. El máximo son cuatro hijos directos, sin delegación recursiva y con
+no existen. Cada proyecto admite hasta 32 agentes, con una tarea hija por
+especialista seleccionado, sin delegación recursiva y con
 tres intentos por especialista. Una tarea bloqueada no se ejecuta hasta reanudarla.
 
 Retención inicial: indefinida para datos ficticios; borrado manual de notas y

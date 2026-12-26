@@ -11,7 +11,8 @@ export async function api<T>(path:string, init:RequestInit={}):Promise<T>{
   return response.json();
 }
 export const post=<T>(path:string,body:unknown={},headers:Record<string,string>={})=>api<T>(path,{method:'POST',body:JSON.stringify(body),headers});
-export type Agent={id:string;name:string;function:string;department:string;color:string};
+export type AgentAppearance={hairstyle:'short'|'curly'|'long'|'bob';hair_color:string;accessory:'none'|'glasses'|'headset'|'cap'};
+export type Agent={id:string;name:string;function:string;department:string;color:string;appearance?:AgentAppearance};
 export type Project={id:string;name:string;summary:string;status:string;agents:string[]};
 export type Version={id:string;version:number;base_version:number;content:string;reason:string;source:string;status:string;created_at:string};
 export type Doc={id:string;kind:string;title:string;scope:string;agent_id:string|null;project_id:string|null;head_version:number;archived:boolean;versions:Version[]};

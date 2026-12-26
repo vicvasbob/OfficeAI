@@ -9,8 +9,8 @@ from typing import Literal
 from fastapi import FastAPI, Depends, HTTPException, Request, Response, Header
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select, text, or_, and_, delete, literal, union_all
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select, text, or_, and_, delete, literal, union_all, func, case
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -94,10 +94,37 @@ class KnowledgeInput(Scope):
     topic_key: str | None = Field(default=None, min_length=2, max_length=100)
 
 
+MAX_MEMBERS = 32
+
+
+class AgentAppearance(Input):
+    hairstyle: Literal['short','curly','long','bob'] = 'short'
+    hair_color: Literal['#35443f','#79442b','#8b6038','#6a4d75'] = '#35443f'
+    accessory: Literal['none','glasses','headset','cap'] = 'none'
+
+
+class AgentInput(Input):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=40)
+    function: str = Field(min_length=3, max_length=240)
+    department: str = Field(default='', max_length=48)
+    color: str = Field(default='#24694e', pattern=r'^#[0-9a-fA-F]{6}$')
+    keywords: list[str] = Field(default_factory=list, max_length=20)
+    project_id: str | None = Field(default=None, min_length=1)
+    appearance: AgentAppearance = Field(default_factory=AgentAppearance)
+
+    @field_validator('keywords')
+    @classmethod
+    def normalize_keywords(cls, words):
+        if any(not word or len(word)>60 for word in words):
+            raise ValueError('Cada palabra clave debe tener entre 1 y 60 caracteres')
+        return list(dict.fromkeys(word.casefold() for word in words))
+
+
 class ProjectInput(Input):
     name: str = Field(min_length=3, max_length=120)
     summary: str = Field(min_length=3, max_length=2000)
-    agents: list[str] = Field(min_length=1, max_length=5)
+    agents: list[str] = Field(min_length=1, max_length=MAX_MEMBERS)
 
 
 class ChatInput(Input):
@@ -185,8 +212,45 @@ def me(user: User = Depends(current_user)):
 
 @app.get('/api/agents')
 def agents(user: User = Depends(current_user), db: Session = Depends(session)):
-    rows = db.scalars(select(Agent).order_by(Agent.id)).all()
+    from .seed import AGENTS
+    initial = {a[0]: i for i,a in enumerate(AGENTS)}
+    rows = db.scalars(select(Agent).order_by(case(initial, value=Agent.id, else_=len(initial)),
+                                            Agent.created_at, Agent.id)).all()
     return [serialize(a) for a in rows]
+
+
+def editable_project(db, project_id):
+    project = db.get(Project, project_id, with_for_update=True)
+    if not project or project.status != 'active':
+        raise HTTPException(404, 'Proyecto activo no encontrado')
+    running = db.scalar(select(Task.id).where(Task.project_id==project_id,
+                        Task.status.in_(['pending','in_progress'])).limit(1))
+    if running:
+        raise HTTPException(409,'Espera a que terminen las tareas para cambiar pertenencias')
+    return project
+
+
+@app.post('/api/agents', status_code=201)
+def new_agent(data: AgentInput, user: User = Depends(current_user), db: Session = Depends(session)):
+    require_owner(user)
+    if data.project_id:
+        editable_project(db, data.project_id)
+        count = db.scalar(select(func.count()).select_from(Membership).where(
+            Membership.project_id==data.project_id))
+        if count >= MAX_MEMBERS:
+            raise HTTPException(409, 'El proyecto admite hasta 32 agentes')
+    agent = db.scalar(insert(Agent).values(id=uid(), name=data.name, function=data.function,
+        department=data.department or data.name, color=data.color, keywords=data.keywords,
+        appearance=data.appearance.model_dump())
+        .on_conflict_do_nothing().returning(Agent))
+    if not agent:
+        raise HTTPException(409, 'Ya existe un agente con ese nombre')
+    event(db,user.id,'agent.created',agent.id,agent_id=agent.id)
+    if data.project_id:
+        db.add(Membership(project_id=data.project_id,agent_id=agent.id,can_propose=True))
+        event(db,user.id,'project.members_changed',data.project_id,data.project_id,agent.id)
+    db.commit()
+    return serialize(agent)
 
 
 @app.get('/api/projects')
@@ -215,15 +279,9 @@ def new_project(data: ProjectInput, user: User = Depends(current_user), db: Sess
 @app.put('/api/projects/{project_id}/members')
 def members(project_id: str, data: ProjectInput, user: User = Depends(current_user), db: Session = Depends(session)):
     require_owner(user)
-    p = db.get(Project,project_id)
-    if not p:
-        raise HTTPException(404,'Proyecto no encontrado')
+    p = editable_project(db, project_id)
     for aid in data.agents:
         agent_access(db,user,aid)
-    # Do not revoke a worker's project scope while it is processing a task.
-    running = db.scalar(select(Task.id).where(Task.project_id==project_id,Task.status.in_(['pending','in_progress'])).limit(1))
-    if running:
-        raise HTTPException(409,'Espera a que terminen las tareas para cambiar pertenencias')
     p.name,p.summary=data.name,data.summary
     db.execute(delete(Membership).where(Membership.project_id==project_id))
     for aid in sorted(set(data.agents)):
@@ -422,7 +480,7 @@ def messages(conversation_id: str,user: User = Depends(current_user),db: Session
 def send_message(conversation_id: str,data: MessageInput,user: User = Depends(current_user),db: Session = Depends(session)):
     c=conversation_access(db,user,conversation_id)
     ctx=context(db,user,c.agent_id,c.project_id,data.content,rank_notes=True)
-    reply,cited=draft(c.agent_id,data.content,ctx['sources'])
+    reply,cited=draft(db.get(Agent,c.agent_id),data.content,ctx['sources'])
     human=Message(conversation_id=c.id,role='user',content=data.content)
     answer=Message(conversation_id=c.id,role='assistant',content=reply,sources=cited)
     db.add_all([human,answer])

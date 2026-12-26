@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, func, text
 from app.main import app
 from app.db import SessionLocal, now
-from app.models import User, Knowledge, Task, Document, DocumentVersion, AuditEvent
+from app.models import Agent, User, Knowledge, Task, Document, DocumentVersion, AuditEvent
 from app.security import hasher
 from app.core import approve_version
 from app.worker import claim_one, finish_claim, work_once
@@ -424,14 +424,69 @@ def test_unmatched_request_keeps_specialist_and_says_so(owner):
     assert 'Consultó a Xip' not in team['route_reason']
 
 
-def test_adapter_cannot_cite_sources_outside_the_authorized_set(owner,monkeypatch):
+def test_new_agent_private_by_default(owner):
+    profile = {'name':'Finanzas','function':'Revisa presupuestos'}
+    assert agent_client('hogar').post('/api/agents',json=profile).status_code==403
+    for bad in [{'id':'xip'}, {'name':'   '}, {'color':'red'}, {'keywords':[' ']}]:
+        assert owner.post('/api/agents',json={**profile,**bad}).status_code==422
+    assert owner.post('/api/agents',json={**profile,'project_id':'missing'}).status_code==404
+    response = owner.post('/api/agents',json=profile)
+    assert response.status_code==201
+    aid = response.json()['id']
+    assert owner.post('/api/agents',json={**profile,'name':' FINANZAS '}).status_code==409
+    assert owner.get('/api/context?agent_id='+aid+'&project_id=oficina-demo').status_code==403
+    assert directed(owner,aid).status_code==422
+    c = owner.post('/api/conversations',json={'agent_id':aid,'title':'Presupuesto privado'}).json()
+    answer = owner.post('/api/conversations/'+c['id']+'/messages',json={'content':'Hola'})
+    assert profile['function'] in answer.json()['message']['content']
+    assert 'agent.created' in owner.get('/api/events').text
+
+
+def test_new_agent_appearance_is_validated_and_persisted(owner):
+    profile={'name':'Retrato','function':'Prepara referencias visuales',
+             'appearance':{'hairstyle':'curly','hair_color':'#79442b','accessory':'glasses'}}
+    response=owner.post('/api/agents',json=profile)
+    assert response.status_code==201
+    assert response.json()['appearance']==profile['appearance']
+    for appearance in [
+        {'hairstyle':'unknown'},
+        {'hair_color':'#ffffff'},
+        {'accessory':'external'},
+        {'unexpected':'field'},
+    ]:
+        bad=owner.post('/api/agents',json={'name':'Perfil '+str(len(appearance)),
+            'function':'Prueba de opciones', 'appearance':appearance})
+        assert bad.status_code==422
+
+
+def test_new_agent_routing_and_team(owner):
+    profile = {'name':'Viajes','function':'Organiza itinerarios','project_id':'oficina-demo',
+               'keywords':['Tren','tren','C++','.*']}
+    agent = owner.post('/api/agents',json=profile).json()
+    assert agent['keywords']==['tren','c++','.*']
+    project = owner.get('/api/projects').json()[0]
+    assert agent['id'] in project['agents'] and len(project['agents'])==6
+    root = directed(owner,'xip','Revisar el TREN').json()
+    work_once()
+    work_once()
+    rows = owner.get('/api/tasks').json()
+    assert [t['agent_id'] for t in rows if t['parent_id']==root['id']]==[agent['id']]
+    saved = next(t for t in rows if t['id']==root['id'])
+    assert saved['status']=='in_review' and saved['route_reason']=='Enrutado por: tren.'
+    assert profile['function'] in saved['result']
+    team = task(owner)
+    work_once()
+    assert len([t for t in owner.get('/api/tasks').json() if t['parent_id']==team['id']])==5
+
+
+def test_adapter_cannot_cite_sources_outside_the_authorized_set(owner,monkeypatch,db):
     import app.adapter as adapter
     sources=[{'id':'k1','kind':'knowledge','content':'dato verificado','source':'manual'},
              {'id':'h1','kind':'history','content':'mensaje sin verificar','source':'conversation:x'}]
     assert set(adapter.Proposal.__dataclass_fields__)=={'text','source_ids','adapter'}
     text,cited=adapter.accept(adapter.Proposal('texto',('k1','h1','foreign','k1')),sources)
     assert text=='texto' and [s['id'] for s in cited]==['k1']
-    proposal=adapter.PRODUCER.propose(adapter.request_for('hogar','Revisar la calefacción',sources))
+    proposal=adapter.PRODUCER.propose(adapter.request_for(db.get(Agent,'hogar'),'Revisar la calefacción',sources))
     assert proposal.adapter=='simulated' and proposal.source_ids==('k1',)
     class Forged:
         def propose(self,request):
