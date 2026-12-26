@@ -305,6 +305,11 @@ def test_context_prioritizes_latest_approved_project_decision(owner):
     ctx=owner.get('/api/context?agent_id=hogar&project_id=oficina-demo').json()
     selected=[s['document_id'] for s in ctx['sources'] if s['kind']=='decision']
     assert selected[:2]==[decisions[1]['id'],decisions[0]['id']]
+    for i in range(12):
+        rule=document(owner,title='Regla voluminosa '+str(i),content='x'*700)
+        owner.post('/api/versions/'+rule['versions'][0]['id']+'/approve',json={'expected_version':0})
+    crowded=owner.get('/api/context?agent_id=hogar&project_id=oficina-demo&budget=1200').json()
+    assert decisions[1]['id'] in {s.get('document_id') for s in crowded['sources']}
 
 
 def directed(owner,agent='hogar',objective='Revisar la calefacción',hours=None):

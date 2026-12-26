@@ -107,11 +107,29 @@ def context(db, user, agent_id, project_id=None, query='', budget=6000, include_
         and_(DocumentVersion.document_id == Document.id, DocumentVersion.version == Document.head_version))
         .where(authorized(Document), Document.archived.is_(False), DocumentVersion.status == 'active')
         .order_by(Document.kind.desc(), DocumentVersion.approved_at.desc(), Document.id)).all()
+    # One newest document of each kind stays visible even when older rules fill the budget.
+    pinned, seen = [], set()
+    for pair in rules:
+        if pair[0].kind not in seen:
+            seen.add(pair[0].kind)
+            pinned.append(pair)
+    pinned.sort(key=lambda pair: pair[0].kind != 'decision')
+    def cite(doc, version, reserve=False):
+        import json
+        content = version.content
+        item = {'id': version.id, 'document_id': doc.id, 'kind': doc.kind,
+                'title': doc.title, 'content': content, 'version': version.version,
+                'source': version.source, 'scope': doc.scope,
+                'verified_at': version.approved_at.isoformat(), 'status': 'active'}
+        # A reserved decision must remain citable even when its full text exceeds the budget.
+        if reserve and used + len(json.dumps(item, ensure_ascii=False)) > budget:
+            item['content'] = content[:240] + '…'
+        take(item)
+    for doc, version in pinned:
+        cite(doc, version, True)
     for doc, version in rules:
-        take({'id': version.id, 'document_id': doc.id, 'kind': doc.kind,
-              'title': doc.title, 'content': version.content, 'version': version.version,
-              'source': version.source, 'scope': doc.scope,
-              'verified_at': version.approved_at.isoformat(), 'status': 'active'})
+        if (doc, version) not in pinned:
+            cite(doc, version)
     # Conversation history is untrusted, user-scoped and never a shared source.
     if include_private:
         recent = select(Message).join(Conversation).where(

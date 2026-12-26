@@ -21,7 +21,7 @@ La oficina pixel está en `main` (`dc46779`) y en http://127.0.0.1:38080. Este p
 - C3 y C4: el relevo se corrige en el mismo cambio. Escritorio, memoria y oficina móvil se han mirado. La captura a página completa pinta la barra fija encima del contenido; no se toma como solapamiento real.
 - C5 parcial. Los postes de los tabiques también tapan a quien tiene los pies detrás. No es todavía un orden de cada píxel del mueble.
 - C6 parcial. La planta muestra el ala y los departamentos. Una sala nueva sin distribución guardada usa el tema cálido, moderno o futurista según su número. No construye una planta distinta.
-- C7 parcial. El reinicio conservó reglas, historial, tareas y sesión. Falló después: una conversación nueva no citó una decisión ya aprobada. No se ha debilitado esa comprobación.
+- C7 verificado. `verify_recovery.py`: 5 comprobaciones, incluida la copia en una base nueva con `room_layouts`. La causa era el presupuesto: las decisiones largas no cabían y quedaban fuera. Ahora se reserva una cita corta de la decisión vigente.
 
 ## Fuera de este cierre
 

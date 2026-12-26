@@ -2,7 +2,7 @@
 
 `main` y `visual/office-engine` están en `dc46779`, más el cierre de pruebas de esta sesión. La web local sirve el motor pixel.
 
-Siguiente tarea exacta: averiguar por qué, tras el reinicio, la conversación de prueba no cita una decisión aprobada (`scripts/verify_recovery.py`, línea del `document_id`). No marques C7 como cerrado.
+Siguiente tarea exacta: C5 completo en [CONTINUACION.md](CONTINUACION.md). El orden de profundidad sigue siendo por recortes, no por cada mueble. C6 tampoco construye una planta nueva.
 
 No hace falta repetir `e2e.mjs` ni el banco de 45 casos salvo que C5 cambie la escena. `scripts/e2e.py` sigue sin usarse: en Windows se ejecuta `frontend/e2e.mjs` con Chrome local.
 
