@@ -1,6 +1,11 @@
 import {chromium,expect} from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import fs from 'node:fs/promises'
+import {build} from 'esbuild'
+const world=await build({entryPoints:['src/office/world.ts'],bundle:true,format:'esm',write:false})
+const {blocked,desks,meeting,lounge}=await import('data:text/javascript;base64,'+Buffer.from(world.outputFiles[0].contents).toString('base64'))
+const at=([x,y],point)=>Math.abs(x*30/100-.5-point.x)<.001&&Math.abs(y*19/100-.5-point.y)<.001
+const insideRoom=(x,y)=>blocked[Math.floor(y*19/100)]?.[Math.floor(x*30/100)]===false
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
 try {
  const context=await browser.newContext({locale:'es-ES',viewport:{width:1440,height:960}})
@@ -24,7 +29,8 @@ try {
  })).reverse()
   const data={'auth/me':{username:'propietario',role:'owner'},agents,tasks,events,projects:[
     {id:project_id,name:'Oficina de demostración',agents:agents.map(a=>a.id)},{id:'empty',name:'Otro proyecto',agents:['xip']}]}
-    let agentSequence=0
+     let agentSequence=0
+     let layout={version:0,theme:'warm',items:[],seats:agents.slice(1).map(a=>a.id)}
     let offline=false
     let releaseInitialAuth
     const initialAuthGate=new Promise(resolve=>{releaseInitialAuth=resolve})
@@ -32,7 +38,15 @@ try {
     await page.route('**/*',async route=>{
     const {origin,pathname}=new URL(route.request().url())
       if(origin!=='http://127.0.0.1:38080'){errors.push(origin);return route.abort()}
-      if(offline&&pathname.startsWith('/api/'))return route.abort()
+       if(offline&&pathname.startsWith('/api/'))return route.abort()
+       if(pathname===`/api/projects/${project_id}/rooms/0/layout`){
+         if(route.request().method()==='PUT'){
+           const {expected_version,...draft}=route.request().postDataJSON()
+           if(expected_version!==layout.version)return route.fulfill({status:409,json:{detail:'Conflicto de versión'}})
+           layout={...draft,version:layout.version+1}
+         }
+         return route.fulfill({json:layout})
+       }
      if(pathname==='/api/auth/logout'&&route.request().method()==='POST')return route.fulfill({json:{ok:true}})
      if(pathname==='/api/auth/login'&&route.request().method()==='POST')return route.fulfill({json:{username:'propietario',role:'owner'}})
      if(pathname==='/api/auth/me'&&holdInitialAuth){await initialAuthGate;holdInitialAuth=false}
@@ -56,12 +70,14 @@ try {
   await expect(page.getByRole('region',{name:'Resumen del proyecto'})).toContainText('5')
   await expect(page.getByRole('region',{name:'Resumen del proyecto'})).toContainText('2')
   await expect(page.getByRole('region',{name:'Resumen del proyecto'})).toContainText('1')
-  const before=await page.locator('.pod.in_progress').first().evaluate(el=>el.style.left)
-  await expect.poll(()=>page.locator('.pod.in_progress').first().evaluate(el=>el.style.left),{timeout:8000}).not.toBe(before)
+  const coordinates=()=>page.locator('.pod').evaluateAll(nodes=>nodes.map(el=>[parseFloat(el.style.left),parseFloat(el.style.top)]))
+  const before=await coordinates()
+  await expect.poll(async()=>(await coordinates())[0],{timeout:8000}).not.toEqual(before[0])
   await page.emulateMedia({reducedMotion:'reduce'})
-  const visualOut='../artifacts/visual/entrega-2/iteracion-07'
+  const visualOut='../artifacts/visual/engine'
   await fs.mkdir(visualOut,{recursive:true})
-   await expect(page.locator('.pod').filter({hasText:'Xip'})).toHaveAttribute('style',/left: 64%;/)
+   await expect.poll(async()=>(await coordinates()).every((p,i)=>at(p,desks[i]))).toBeTruthy()
+   await expect(page.locator('.office-art canvas')).toHaveCount(1)
   for(const [width,height] of [[1440,900],[1366,768],[1024,768],[390,844],[320,568]]){
     await page.setViewportSize({width,height})
     await page.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)})
@@ -87,6 +103,33 @@ try {
   }
   const mobileAudit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()
   expect(mobileAudit.violations).toHaveLength(0)
+  await page.setViewportSize({width:1440,height:900})
+  const tool=name=>page.getByRole('button',{name,exact:true})
+  await tool('Luz nocturna').click()
+  await expect(tool('Luz nocturna')).toHaveAttribute('aria-pressed','true')
+  await page.screenshot({path:`${visualOut}/night.png`})
+  await tool('Luz nocturna').click()
+  await tool('Distribución').click()
+  const editor=page.getByRole('dialog',{name:'Distribución de la sala'})
+  await tool('Futurista').click()
+  await editor.getByLabel('Puesto 1').selectOption('infraestructura')
+  await editor.getByRole('combobox',{name:'Decoración'}).selectOption('clock')
+  await tool('Girar 0°').click()
+  await editor.getByLabel('Mover a').selectOption('1')
+  await tool('Deshacer').click()
+  await tool('Rehacer').click()
+  await page.screenshot({path:`${visualOut}/layout.png`})
+  await tool('Guardar').click()
+  await expect(editor).toBeHidden()
+  expect(layout.items).toEqual([{kind:'clock',x:6,y:1,rotation:90}])
+  await page.reload()
+  await expect.poll(async()=>at((await coordinates())[1]??[],desks[2])).toBeTruthy()
+  await tool('Distribución').click()
+  await expect(tool('Futurista')).toHaveAttribute('aria-pressed','true')
+  await tool('Restablecer').click()
+  await tool('Guardar').click()
+  await expect(editor).toBeHidden()
+  expect(layout.theme).toBe('warm')
   for(const [width,minHeight] of [[767,240],[768,360],[1199,360],[1200,380]]){
     await page.setViewportSize({width,height:800})
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
@@ -98,57 +141,45 @@ try {
   const savedStates=data.tasks.map(t=>t.status)
   data.tasks.filter(t=>t.project_id===project_id).forEach(t=>t.status='in_review')
   await page.emulateMedia({reducedMotion:'no-preference'})
+  // Accelerate only the frame clock for long multi-person journeys. Polling, API
+  // refresh, tests and actual user interactions run on the normal clock.
+  await page.addInitScript(()=>{
+    if(sessionStorage.getItem('journeys')!=='accelerate')return
+    const request=window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame=cb=>request(t=>cb(t*5))
+  })
+  await page.evaluate(()=>sessionStorage.setItem('journeys','accelerate'))
   await page.reload()
-  const meetingNames=['Xip','Hogar','Infraestructura','Seguridad','Desarrollo']
-  const meetingPoints=[[48,47],[57,39],[67,40],[77,47],[68,57]]
-  const insideRoom=(x,y)=>{
-    const polygon=[[5.25,39.42],[50,23.65],[94.75,39.42],[50,92.5]]
-    let inside=false
-    for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
-      const [xi,yi]=polygon[i],[xj,yj]=polygon[j]
-      if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside
+  await page.evaluate(()=>sessionStorage.removeItem('journeys'))
+  await expect(page.locator('.pod')).toHaveCount(5)
+  async function trace(label,arrived,timeout=60000){
+    const samples=[]
+    await expect.poll(async()=>{
+      const points=await coordinates()
+      samples.push(points)
+      return points.length===5&&arrived(points)
+    },{timeout,intervals:[160]}).toBeTruthy()
+    expect(samples.length).toBeGreaterThan(1)
+    for(const points of samples){
+      expect(points.filter(([x,y])=>!insideRoom(x,y)),label).toEqual([])
+      expect(new Set(points.map(p=>p.join(','))).size).toBe(5)
     }
-    return inside
+    await page.screenshot({path:`${visualOut}/${label}.png`})
   }
-  const meetingTrace=[]
-  await expect.poll(async()=>{
-    const points=await page.locator('.floor-viewport .pod').evaluateAll(nodes=>nodes.map(el=>[el.querySelector('strong').textContent,parseFloat(el.style.left),parseFloat(el.style.top)]))
-    meetingTrace.push(points)
-    return points
-  },{timeout:10000}).toEqual(meetingNames.map((name,i)=>[name,...meetingPoints[i]]))
-  expect(meetingTrace.length).toBeGreaterThan(1)
-  const outsideTrace=meetingTrace.flatMap(snapshot=>snapshot.map(([,x,y])=>[x,y])).filter(([x,y])=>!insideRoom(x,y))
-  expect(outsideTrace,`movement outside room: ${JSON.stringify(outsideTrace.slice(0,8))}`).toHaveLength(0)
-  const stopped=await page.locator('.floor-viewport .pod').evaluateAll(nodes=>nodes.map(el=>[parseFloat(el.style.left),parseFloat(el.style.top)]))
-  expect(new Set(stopped.map(point=>point.join(','))).size).toBe(stopped.length)
-  expect(stopped.every(([x,y])=>insideRoom(x,y))).toBeTruthy()
-  await page.evaluate(()=>{window.__studioRealDateNow=Date.now;Date.now=()=>8400})
+  await trace('meeting',points=>points.every(p=>meeting.some(target=>at(p,target))))
   data.tasks.filter(t=>t.project_id===project_id).forEach(t=>t.status='completed')
   const updatedTasks=page.waitForResponse(response=>response.url().endsWith('/api/tasks')&&response.ok())
   await page.getByRole('button',{name:'Actualizar datos'}).click()
   await updatedTasks
-  const loungeNames=['Xip','Hogar','Infraestructura','Seguridad','Desarrollo']
-  const loungePoints=[[68,61],[72,66],[77,59],[82,50],[88,42]]
-  const loungeTrace=[]
-  await expect.poll(async()=>{
-    const points=await page.locator('.floor-viewport .pod').evaluateAll(nodes=>nodes.map(el=>[el.querySelector('strong').textContent,parseFloat(el.style.left),parseFloat(el.style.top)]))
-    loungeTrace.push(points)
-    return points
-  },{timeout:10000}).toEqual(loungeNames.map((name,i)=>[name,...loungePoints[i]]))
-  const homePoints=[[64,51],[18,37],[43,37],[26,62],[51,70]]
-  await page.evaluate(()=>{Date.now=()=>0})
-  const returnTrace=[]
-  await expect.poll(async()=>{
-    const points=await page.locator('.floor-viewport .pod').evaluateAll(nodes=>nodes.map(el=>[el.querySelector('strong').textContent,parseFloat(el.style.left),parseFloat(el.style.top)]))
-    returnTrace.push(points)
-    return points
-  },{timeout:10000}).toEqual(loungeNames.map((name,i)=>[name,...homePoints[i]]))
-  for(const [label,trace] of [['lounge',loungeTrace],['return',returnTrace]]){
-    expect(trace.length).toBeGreaterThan(1)
-    const outside=trace.flatMap(snapshot=>snapshot.map(([,x,y])=>[x,y])).filter(([x,y])=>!insideRoom(x,y))
-    expect(outside,`${label} route outside room: ${JSON.stringify(outside.slice(0,8))}`).toHaveLength(0)
-  }
-  await page.evaluate(()=>{Date.now=window.__studioRealDateNow;delete window.__studioRealDateNow})
+  // Independent breaks replace the former global clock; check each trip separately.
+  const rested=new Set(),returned=new Set()
+  await trace('breaks',points=>{
+    points.forEach((p,i)=>{
+      if(lounge.some(target=>at(p,target)))rested.add(i)
+      if(rested.has(i)&&at(p,desks[i]))returned.add(i)
+    })
+    return returned.size===5
+  },95000)
   data.tasks.forEach((task,i)=>task.status=savedStates[i])
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.reload()
@@ -332,6 +363,8 @@ try {
   await sharedDialog.getByLabel('Palabras clave').fill('tren, vuelos')
   await sharedDialog.getByRole('checkbox').check()
   await sharedDialog.getByLabel('Peinado').selectOption('curly')
+  await sharedDialog.getByLabel('Tono de piel').selectOption('#995f43')
+  await expect(sharedDialog.locator('.agent-preview canvas')).toBeVisible()
   await sharedDialog.getByLabel('Accesorio').selectOption('glasses')
   await sharedDialog.getByRole('button',{name:'Crear agente'}).click()
   await expect(sharedDialog.getByRole('alert')).toContainText('Ya existe un agente')
@@ -345,7 +378,7 @@ try {
   await expect(page.locator('.profile h2')).toHaveText('Xip')
   await expect(page.locator('.room-switch select')).toHaveValue('1')
   await expect(page.getByRole('region',{name:'Resumen del proyecto'})).toContainText('6')
-  expect(agents.at(-1).appearance).toMatchObject({hairstyle:'curly',accessory:'glasses'})
+  expect(agents.at(-1).appearance).toMatchObject({hairstyle:'curly',accessory:'glasses',skin:'#995f43'})
   await page.reload()
   await expect(page.getByRole('region',{name:'Resumen del proyecto'})).toContainText('6')
   await page.locator('.room-switch select').selectOption('1')
@@ -413,7 +446,7 @@ try {
   await expect(page.locator('.room-switch select')).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Encargar tarea'})).toBeDisabled()
   await expect(page.getByRole('button',{name:'Nuevo agente'})).toBeVisible()
-  const emptyOut='../artifacts/visual/entrega-1/iteracion-16'
+  const emptyOut=visualOut+'/empty'
   await fs.mkdir(emptyOut,{recursive:true})
   await page.setViewportSize({width:1366,height:768})
   await page.evaluate(()=>window.scrollTo(0,0))

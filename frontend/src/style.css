@@ -54,7 +54,7 @@ main{padding:23px 28px 0}
  .office-summary{min-height:52px;margin-bottom:3px}
 }
 .studio-bar .scene-kicker{color:#3f624e}
-.avatar-customizer{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.avatar-customizer{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .avatar-customizer label{min-width:0}
 .avatar-customizer select{min-width:0}
 .chat-dock{position:fixed;inset:0;z-index:45;display:flex;justify-content:flex-end;align-items:flex-end}
@@ -113,3 +113,217 @@ main{padding:23px 28px 0}
 /* AA contrast for small labels, metadata and source provenance. */
 .breadcrumb,.subtitle,.stats small,.stat-tag,.panel-head p,.office-foot,.office-foot small,.office-sign,.agent-card p,.event-row small,.event-row time,.main-footer,.source-text,.card-meta,.version-heading small,.project-card>p,.project-metrics,.task-id,.task-bottom,.kanban-empty,.chat-agent small,.conversation-link small,.chat-header p,.chat-scope small,.chat-message time,.context-box>small,.login-form>p {color:#596c51}
 .paper{color:#4e6645}.simulation-note{color:#506747}.collaboration>p,.collab-flow small{color:#526448}.station-0 .station-name{top:99px}
+
+/* Oficina · superficies de papel, tinta y latón */
+:root {
+  --cream:#f6f5f0; --surface:#fffefa; --soft:#efefe8; --tint:#e1eee6;
+  --ink:#202f2b; --muted:#586761; --green:#165f49; --line:#dedfd6;
+  --field:#85958b; --focus:#126446; --accent:#93551d; --warm:#faedd7;
+  --danger:#952f2c; --negative:#fbe7e2; --shadow:0 3px 12px #39312306,0 1px 2px #39312308;
+  color-scheme:light;
+}
+:root[data-theme=dark] {
+  --cream:#111a19; --surface:#1a2624; --soft:#243330; --tint:#203e34;
+  --ink:#f3f1e8; --muted:#bacac3; --green:#9ddfbc; --line:#384943;
+  --field:#84958d; --focus:#fcd48d; --accent:#ffcf91; --warm:#483422;
+  --danger:#ffb7ab; --negative:#482727; --shadow:0 2px 10px #0001;
+  color-scheme:dark;
+}
+html:root,body,.workspace,.login-form {background:var(--cream);color:var(--ink)}
+body {font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+h1 {font-size:clamp(24px,2.1vw,28px);letter-spacing:-.7px}
+.panel,.topbar,dialog,.chat-dock-window,.view-switch,.search,.task-card,.mobile-more-menu,
+.shell .office-summary,.shell .monitor.mobile-expanded,.skip,.sources li {
+  background:var(--surface);border-color:var(--line);color:var(--ink)
+}
+.panel,.task-card {box-shadow:var(--shadow);border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.panel:not(.scene-panel),.editor-form,.finder,.version,.task-browser,.page-top,.toolbar {overflow-wrap:anywhere}
+.page-top .eyebrow,.login-form .badge {color:var(--green);font-size:11px;letter-spacing:1.3px}
+.page-top:not(.page-top-office){margin-bottom:24px}
+.page-top:not(.page-top-office) .eyebrow {display:none}
+.subtitle,.panel-head p,.toolbar p,.project-card>p,.chat-header p,.empty p,.login-form>p {font-size:14px}
+.shell :is(.breadcrumb,.subtitle,.panel-head p,.event-row small,.event-row time,.main-footer,.source-text,.card-meta,.version-heading small,.project-card>p,.project-metrics,.task-id,.task-bottom,.kanban-empty,.chat-agent small,.conversation-link small,.chat-header p,.chat-scope small,.chat-message time,.context-box>small,.empty,.task-browser-tools label,.task-participants small,.view-switch button,.sources,.office-summary span,.playback,.monitor>p,.job>p,.job>small,.zoom-value,.room-switch,.scene-tool),
+.login-form>p,.muted {color:var(--muted)}
+.shell :is(.breadcrumb strong,.empty h3,.office-summary>div strong,.profile h2,.job h3,.studio-bar h2) {color:var(--ink)}
+.shell :is(.profile strong,.scene-kicker,.connection,.empty svg),summary,summary:hover,.chat-message strong {color:var(--green)}
+.shell .connection.offline,.danger {color:var(--danger)}
+.shell .office-summary>div,.shell .job,.event-row,.chat-header,.chat-compose,.context-box,.editor-form fieldset,.modal-actions {border-color:var(--line)}
+.shell .summary-review:not(:disabled),.project-symbol,.badge.proposed,.badge.in_review,.version.proposed {
+  background:var(--warm);color:var(--accent);border-color:transparent
+}
+.shell .summary-review:not(:disabled) span {color:inherit}
+.shell .summary-review:not(:disabled):hover {border-color:var(--accent)}
+.shell .summary-review:disabled {opacity:1;color:var(--muted)}
+.shell .monitor .bot {background:var(--soft);border-color:var(--line);color:var(--muted)}
+.shell .monitor .bot summary {color:var(--green)}
+.shell .monitor :is(.job>small,.job select,.bot summary,.profile strong) {font-size:12px}
+.shell :is(.mobile-more-menu button,.chat-message,.chat-scope,.context-box,.kanban-column,.child-tasks>div,.task-progress,.tabs,.job details,.mobile-detail-toggle),
+.icon-btn:hover,.secondary:hover,.version:not(.proposed) {background:var(--soft);border-color:var(--line);color:var(--ink)}
+.shell :is(.event-icon,.current-rule,.chat-agent.selected,.conversation-link.selected,.chat-agent:hover,.conversation-link:hover,.view-switch button[aria-pressed=true],.chat-message.user,.notice,.diff-new,.room-roster button[aria-pressed=true]),
+.badge.active,.badge.completed,.badge.verified {background:var(--tint);color:var(--green);border-color:transparent}
+.alert,.form-error,.diff-old,.badge.failed,.badge.rejected {background:var(--negative);color:var(--danger);border-color:transparent}
+.offline-banner {background:var(--warm);color:var(--accent);border-color:transparent}
+.current-rule {border-left:3px solid var(--green)}
+.tabs button.chosen,.kanban-column h2 b {background:var(--surface)}
+.shell :is(.room-roster-toggle,.room-roster button),.secondary {background:var(--surface);color:var(--green);border-color:var(--field)}
+.shell .secondary:hover,.shell .room-roster-toggle:hover {background:var(--tint)}
+.primary {background:#176049;border-color:#176049}
+[data-theme=dark] .primary {background:#a3dfc1;border-color:#a3dfc1;color:#122f25}
+[data-theme=dark] .primary:hover {background:#c9f3dc}
+.shell :is(input:not([type=checkbox],[type=range],[type=color]),textarea,select),.login input {
+  border-color:var(--field);color:var(--ink);background:var(--surface)
+}
+.search {border-color:var(--field);color:var(--muted)}
+.shell .search input {background:none}
+input::placeholder,textarea::placeholder {color:var(--muted);opacity:1}
+body :is(button,input,select,textarea,summary,a):focus-visible {outline:3px solid var(--focus);outline-offset:2px}
+.sidebar {--focus:#ffda93}
+dialog {max-height:90dvh;overflow-wrap:anywhere}
+.editor-form label,.login-form label,.editor-form :is(input,textarea,select),.login-form input,.login-form .primary {font-size:14px}
+.editor-form :is(fieldset,label),.form-row>*,.diff-grid>*,.task-browser-tools select,.toolbar-actions,.chat-agent span,.project-grid>*,.event-row>div {min-width:0}
+.editor-form,.documents,.versions,.archive {grid-template-columns:minmax(0,1fr)}
+.editor-form .agent-preview {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px;border-radius:12px;background:var(--soft)}
+.agent-preview canvas {width:clamp(54px,18vw,84px);height:auto}
+.agent-preview strong {overflow-wrap:anywhere}
+.editor-form .agent-preview input[type=color] {width:44px;height:44px;padding:4px}
+.editor-form label.checkbox input {flex-shrink:0}
+.editor-form label small {font-weight:400;line-height:1.55;color:var(--muted)}
+.finder .search:focus-within {outline:3px solid var(--focus);outline-offset:2px}
+.finder .search input:focus-visible {outline:none}
+.editor-form :is(select,input,textarea),.chat-agent,.task-browser-tools select {max-width:100%}
+.editor-form fieldset legend,small,.small,.main-footer,.badge,.card-meta,.event-row small,.event-row time,.source-text,.version-heading small,
+.note-card>.muted,.member-avatars small,.project-metrics,.task-id,.task-participants small,.task-browser-tools>label,
+.view-switch button,.kanban-column h2 b,.chat-agent small,.conversation-link small,.chat-message time,.sources small,
+.chat-scope small,.chat-scope .checkbox,.context-box>small,.delete-chat,.login-form>.small,.login-art>small,.paper span {font-size:12px}
+.sidebar nav button,.team-list button,.notice,.tabs button,.search input,.page-tools select,.task-browser-tools select,.kanban-column h2,
+.chat-scope .text-button,.chat-agent strong,.conversation-link,.chat-message strong,.sources,.sources li p,summary,.context-box>summary {font-size:13px}
+.event-row strong,.note-card .preserve,.current-rule,.version .preserve,.child-tasks .preserve,.task-detail>.preserve,.task-browser .kanban .task-card h3,
+.chat-message p,.chat-compose textarea,.context-box {font-size:14px}
+.member-avatars,.project-metrics,.task-participants,.card-meta,.version-heading,.modal-actions,.plans>div,.doc-heading,.task-detail .panel-head {flex-wrap:wrap}
+.member-avatars small {white-space:nowrap}
+.task-participants {max-width:290px;padding-left:6px}
+.task-participants>span {border-color:var(--surface)}
+.task-card:hover,.task-card.selected {border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+.task-detail {scroll-margin-top:16px}
+.chat-layout>.chat-aside {max-height:75dvh;overflow:auto}
+.chat-layout-docked>.chat-aside {max-height:100%}
+.chat-layout-docked>.chat-main {overflow:auto}
+.chat-layout-docked .messages {min-height:120px}
+.chat-layout-docked :is(.chat-header,.chat-scope,.chat-compose,.context-box) {flex-shrink:0}
+.chat-agent span,.chat-header>div {min-width:0;overflow-wrap:anywhere}
+.chat-message {border-color:var(--line);align-self:flex-start}
+.chat-message.user {align-self:flex-end}
+.login-art,.sidebar {background:linear-gradient(160deg,#203f38,#132d29 62%,#122925)}
+.login-art .brand-accent,.sidebar .brand-accent,.sidebar .brand svg {color:#ebc58b}
+.login-art .orbit {color:#1f322b}
+.login-art .center {color:white;background:#2c654e}
+.login-art .paper {background:#f2e7cb;color:#415843}
+.login-art .paper svg {display:none}
+.login-art .paper {justify-content:flex-end;padding-bottom:22px}
+.event-row strong {text-transform:none}
+.task-browser-tools {justify-content:flex-start}
+.task-browser-tools .view-switch {margin-left:auto}
+.chat-layout-docked {grid-template-columns:220px minmax(0,1fr)}
+.chat-layout-docked>.chat-aside {align-self:stretch}
+.chat-layout-docked .chat-agent {padding-inline:6px;gap:8px}
+.login-form>* {max-width:420px}
+.sidebar {padding-top:22px;overflow-y:auto;scrollbar-width:thin}
+.sidebar .brand {margin-bottom:32px}
+.sidebar nav {gap:4px}
+.sidebar nav button {border-radius:10px}
+.sidebar nav button.nav-active {background:#f5e5c7;color:#233c34}
+.nav-count {background:#215342;font-size:12px}
+.workspace-label,.team-label {font-size:10px;letter-spacing:1.4px;color:#b1c8bf}
+.team-label {margin-top:24px;margin-bottom:8px}
+.team-list {min-height:56px;overflow-y:auto;scrollbar-width:thin;gap:2px}
+.team-list:empty {min-height:0}
+.team-list button {min-width:0;min-height:44px;overflow-wrap:anywhere}
+.team-list button:focus-visible {outline-offset:-3px}
+.team-list i {flex-shrink:0}
+.sidebar-bottom {padding-top:14px}
+.local-card {background:#ffffff07;border-color:#ffffff26;border-radius:12px}
+.local-card strong,.local-card small,.logout {font-size:12px}
+.logout {min-height:44px}
+.topbar {padding-inline:26px}
+.breadcrumb {gap:10px;font-size:13px}
+.topbar-right {gap:6px}
+.connection {font-size:12px;margin:0 12px}
+.profile-dot {margin-left:6px;background:var(--warm);border:1px solid var(--line);color:var(--accent);font-size:14px}
+.bell {position:relative}
+.bell b {position:absolute;top:0;right:-2px;background:#a64b2b;color:white;min-width:16px;padding:2px 4px;line-height:12px;border-radius:12px;font-size:11px}
+.global-search {border:1px solid var(--line);background:var(--cream);gap:9px;color:var(--muted);padding:0 10px;font-size:13px;border-radius:10px}
+.global-search kbd {margin-left:50px;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:2px 5px;font-family:inherit;font-size:12px}
+dialog.chat-dock {width:100%;height:100dvh;max-height:none;max-width:none;padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none}
+dialog.chat-dock:not([open]) {display:none}
+dialog.chat-dock::backdrop {background:none;backdrop-filter:none}
+body:has(dialog[open]) {overflow:hidden}
+.finder {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.finder .search input {width:100%;font-size:16px;padding:14px 8px}
+.results {display:grid;max-height:48dvh;overflow-y:auto;overscroll-behavior:contain}
+.results button {display:flex;align-items:center;text-align:left;justify-content:space-between;gap:14px;background:none;border:0;border-bottom:1px solid var(--line);padding:12px;border-radius:8px;font-weight:600;overflow-wrap:anywhere}
+.results button svg {flex:none;color:var(--muted)}
+.results small {display:block;margin-bottom:4px;color:var(--muted);font-weight:400}
+.results button:hover,.results button:focus-visible {background:var(--tint);outline-offset:-3px}
+@media(min-width:1001px) {
+  .compact .sidebar {width:72px;padding-inline:10px}
+  .compact .workspace {margin-left:72px;width:calc(100% - 72px)}
+  .compact .sidebar :is(.brand>span,.workspace-label,.team-label,.team-list,nav button>span,.nav-count,.sidebar-bottom) {display:none}
+  .compact .sidebar :is(.brand,nav button) {justify-content:center;padding-inline:0}
+}
+@media(max-width:1100px) {
+  .global-search kbd {margin-left:6px}
+  .connection {margin-inline:4px}
+  .topbar {padding-inline:16px}
+  .toolbar-actions {max-width:100%}
+}
+@media(max-width:1000px) {
+  .fold,.breadcrumb>span,.breadcrumb>svg {display:none}
+  .task-browser-tools>label {min-width:0}
+}
+@media(max-width:767px) {
+  .sidebar {inset:auto 0 0;width:100%;padding:5px 6px calc(5px + env(safe-area-inset-bottom));overflow:visible}
+  .sidebar .brand,.sidebar-bottom,.breadcrumb,.global-search span,.global-search kbd {display:none}
+  .sidebar nav button {flex-direction:column;gap:4px;padding:6px 0;min-height:48px}
+  .sidebar nav button>span {font-size:0;white-space:nowrap}
+  .sidebar nav button>span::after {content:attr(data-short);font-size:11px}
+  .sidebar nav .mobile-more>span {font-size:11px}
+  .shell .office-summary span {font-size:10px}
+  .shell .office-summary>div,.shell .summary-review {padding-inline:2px}
+  .shell .office-summary .add-agent {min-height:44px!important}
+  .page-top-office {grid-template-columns:auto minmax(0,1fr)}
+  .page-top-office .page-tools {justify-self:stretch;justify-content:flex-end}
+  .page-top-office .page-tools select {padding-inline:5px;font-size:12px}
+  .mobile-more-menu {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mobile-more-menu button {font-size:12px}
+  .workspace {margin:0;width:100%}
+  .topbar {padding:0 10px}
+  .topbar-right {width:100%;gap:3px}
+  .topbar-right .icon-btn,.profile-dot,.page-tools .icon-btn {min-width:44px;min-height:44px}
+  .global-search {border:0;background:none;color:var(--ink)}
+  .connection {order:-1;margin:0 auto 0 4px}
+  .bell b {top:3px;right:2px}
+  .profile-dot {margin-left:2px}
+  .page-top-office .eyebrow {display:none}
+  .page-top-office .page-tools select {max-width:calc(100% - 50px)}
+  .page-top-office h1 {font-size:21px}
+  .page-top:not(.page-top-office) {gap:12px;margin-bottom:16px}
+  .page-tools select {max-width:calc(100% - 50px)}
+  .tabs {flex-wrap:wrap}
+  .tabs button {font-size:12px;padding:8px;min-height:40px}
+  .modal-actions button.primary,.modal-actions button.secondary,.toolbar-actions>.primary,.toolbar-actions>.button {font-size:13px;white-space:normal}
+  .editor-form :is(input,select,textarea),.chat-compose textarea,.login-form input {font-size:16px}
+  .chat-layout:not(.chat-layout-docked) {grid-template-columns:minmax(0,1fr)}
+  .chat-layout>.chat-aside {max-height:32dvh}
+  .chat-layout-docked>.chat-aside {max-height:min(105px,18dvh)}
+  .chat-layout-docked .chat-header p {max-height:3.2em;overflow:auto}
+  .chat-scope {gap:5px 12px}
+  .chat-scope .text-button {font-size:12px}
+  .chat-message {max-width:100%}
+  .task-browser .task-list-view .task-participants {max-width:100%}
+  .login-art {min-height:0;padding:20px 24px}
+  .login-art h1 {font-size:28px;margin:16px 0 0}
+  .login-art .brand {margin-bottom:0}
+  .login-art :is(p,.eyebrow,small) {display:none}
+  .login-form {justify-content:flex-start;padding:28px 22px}
+  .login {grid-template-rows:auto 1fr}
+}

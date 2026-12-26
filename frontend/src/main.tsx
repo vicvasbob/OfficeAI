@@ -5,6 +5,7 @@ import {api,post} from './api';
 import type {Agent,Project,Doc,Note,Context,Task,EventRow,Conversation,ChatMessage,User} from './api';
 import './style.css';
 import {Studio} from './Studio';
+import {Bell,Moon,PanelLeftClose,PanelLeftOpen,Sun} from 'lucide-react';
 
 const STATUS:Record<string,string>={pending:'Pendiente',in_progress:'En curso',blocked:'Bloqueada',in_review:'En revisión',completed:'Completada',failed:'Fallida',proposed:'Propuesta',active:'Vigente',superseded:'Sustituida',rejected:'Rechazada',verified:'Verificado',archived:'Archivado'};
 const ACTIONS:Record<string,string>={
@@ -45,7 +46,7 @@ function TaskBoard({roots,tasks,agents,selected,onSelect,initialFilter='all'}:{r
 function Modal({title,children,close}:{title:string;children:React.ReactNode;close:()=>void}){
   const ref=useRef<HTMLDialogElement>(null);
   const titleId=React.useId();
-  useEffect(()=>{const d=ref.current;d?.showModal();return()=>d?.close()},[]);
+  React.useLayoutEffect(()=>{const d=ref.current;d?.showModal();d?.querySelector<HTMLInputElement>('[data-initial-focus]')?.focus();return()=>d?.close()},[]);
   return <dialog ref={ref} aria-labelledby={titleId} onCancel={e=>{e.preventDefault();close()}}><div className="modal-title"><h2 id={titleId}>{title}</h2><button className="icon-btn" aria-label="Cerrar diálogo" onClick={close}><X size={20}/></button></div>{children}</dialog>
 }
 
@@ -61,15 +62,17 @@ function ScopeFields({defaultScope='project',initialAgent,initialProject,agents,
   return <div className="form-row"><label>Ámbito<select aria-label="Ámbito" name="scope" value={scope} onChange={e=>setScope(e.target.value)}><option value="project">Proyecto compartido</option><option value="agent">Privado de un agente</option>{owner&&<option value="global">Toda la oficina</option>}</select></label>{scope==='agent'?<label>Agente<select aria-label="Agente" name="agent_id" defaultValue={initialAgent}>{agents.filter(a=>owner||a.id===user?.agent_id).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>:scope==='project'?<label>Proyecto<select aria-label="Proyecto" name="project_id" defaultValue={initialProject}>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>:null}</div>
  }
 
+import {CharacterPreview} from './office/CharacterPreview'
 function AgentFields({project}:{project?:Project}){
  const [name,setName]=useState('')
  const [color,setColor]=useState('#377569')
  const [hairstyle,setHairstyle]=useState<'short'|'curly'|'long'|'bob'>('short')
  const [hairColor,setHairColor]=useState('#35443f')
+ const [skin,setSkin]=useState('#efbc91')
  const [accessory,setAccessory]=useState<'none'|'glasses'|'headset'|'cap'>('none')
  return <>
   <div className="agent-preview">
-   <Avatar agent={{id:'preview',name,color,department:'',function:'',appearance:{hairstyle,hair_color:hairColor,accessory}}}/>
+   <CharacterPreview agent={{id:'preview',name,color,department:'',function:'',appearance:{hairstyle,hair_color:hairColor,accessory,skin}}}/>
    <strong>{name.trim()||'Nuevo especialista'}</strong>
    <label>Color<input type="color" name="color" value={color} onChange={e=>setColor(e.target.value)}/></label>
   </div>
@@ -80,6 +83,7 @@ function AgentFields({project}:{project?:Project}){
   </label>
   <label>Departamento (opcional)<input name="department" maxLength={48} placeholder={name||'Se usará el nombre del agente'}/></label>
   <fieldset className="avatar-customizer"><legend>Aspecto del agente</legend>
+   <label>Tono de piel<select name="skin" value={skin} onChange={e=>setSkin(e.target.value)}><option value="#ffdbc4">Porcelana</option><option value="#efbc91">Arena</option><option value="#cb8963">Ámbar</option><option value="#995f43">Cobre</option><option value="#704533">Caoba</option></select></label>
    <label>Peinado<select name="hairstyle" value={hairstyle} onChange={e=>setHairstyle(e.target.value as typeof hairstyle)}><option value="short">Corto</option><option value="curly">Rizado</option><option value="long">Largo</option><option value="bob">Bob</option></select></label>
    <label>Color de pelo<select name="hair_color" value={hairColor} onChange={e=>setHairColor(e.target.value)}><option value="#35443f">Castaño oscuro</option><option value="#79442b">Castaño</option><option value="#8b6038">Avellana</option><option value="#6a4d75">Violeta</option></select></label>
    <label>Accesorio<select name="accessory" value={accessory} onChange={e=>setAccessory(e.target.value as typeof accessory)}><option value="none">Ninguno</option><option value="glasses">Gafas</option><option value="headset">Auriculares</option><option value="cap">Gorra</option></select></label>
@@ -89,27 +93,88 @@ function AgentFields({project}:{project?:Project}){
  </>
 }
 
+function usePreference(key:string){
+ const [enabled,setEnabled]=useState(()=>{try{return localStorage.getItem(key)==='1'}catch{return false}})
+ return [enabled,()=>{setEnabled(!enabled);try{localStorage.setItem(key,enabled?'0':'1')}catch{/* Solo esta sesión */}}] as const
+}
+
+type Shortcut={id:string;label:string;group:string;run:()=>void}
+function Finder({alerts,items,close}:{alerts:boolean;items:Shortcut[];close:()=>void}){
+ const [query,setQuery]=useState('')
+ const normalize=(text:string)=>text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+ const term=normalize(query.trim())
+ const matches=items.filter(item=>normalize(item.group+' '+item.label).includes(term))
+ function choose(item:Shortcut){close();item.run()}
+ return <Modal title={alerts?'Notificaciones':'Buscar en la oficina'} close={close}>
+  <div className="finder" onKeyDown={e=>{
+   if(!['ArrowDown','ArrowUp'].includes(e.key))return
+   const controls=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input,button'))
+   e.preventDefault()
+   controls[(controls.indexOf(e.target as HTMLElement)+(e.key==='ArrowDown'?1:-1)+controls.length)%controls.length]?.focus()
+  }}>
+   {alerts?<p className="muted">Tareas del proyecto activo que necesitan atención.</p>:
+    <label className="search"><Search size={18}/><input data-initial-focus type="search" aria-label="Búsqueda global" placeholder="Sección, proyecto, agente, tarea o documento…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&matches.length&&!e.nativeEvent.isComposing){e.preventDefault();choose(matches[0])}}}/></label>}
+   <div className="results">
+    {matches.map(item=><button key={item.id} onClick={()=>choose(item)}><span><small>{item.group}</small>{item.label}</span><ArrowUpRight size={17}/></button>)}
+    {!matches.length&&<Empty title={alerts?'Todo al día':'Sin coincidencias'}>{alerts?'Aquí verás las revisiones, bloqueos y fallos.':'Prueba otro nombre o cambia de proyecto.'}</Empty>}
+   </div>
+   <small className="muted">{alerts?'Esc para cerrar':'↑ ↓ para recorrer · Intro para abrir · Esc para cerrar'}</small>
+  </div>
+ </Modal>
+}
+
 function App(){
+ const [user,setUser]=useState<User|null>(null),[checking,setChecking]=useState(true)
+ const [dark,toggleDark]=usePreference('office.dark')
+ React.useLayoutEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
+ useEffect(()=>{
+  api<User>('/auth/me').then(setUser).catch(()=>{}).finally(()=>setChecking(false))
+  const handler=()=>setUser(null)
+  window.addEventListener('office-unauthorized',handler)
+  return()=>window.removeEventListener('office-unauthorized',handler)
+ },[])
+ if(checking)return <Loading/>
+ if(!user)return <Login done={setUser}/>
+ return <Workspace user={user} logout={()=>setUser(null)} dark={dark} toggleDark={toggleDark}/>
+}
+function Loading(){return <div className="loading" role="status"><Armchair size={40}/><p>Abriendo la oficina…</p></div>}
+
+function Workspace({user,logout,dark,toggleDark}:{user:User;logout:()=>void;dark:boolean;toggleDark:()=>void}){
+ const [collapsed,toggleCollapsed]=usePreference('office.compact')
+ const [finder,setFinder]=useState<'search'|'alerts'|null>(null)
+ const [ready,setReady]=useState(false)
  const [created,setCreated]=useState('')
  const [mobileMore,setMobileMore]=useState(false)
  const [dockChat,setDockChat]=useState(false)
  const dockTrigger=useRef<HTMLElement|null>(null)
  const chatDrafts=useRef(new Map<string,string>())
  const [taskFilter,setTaskFilter]=useState('all')
- const [user,setUser]=useState<User|null>(null),[checking,setChecking]=useState(true),[page,setPage]=useState('office');
+ const [page,setPage]=useState('office');
  const [agents,setAgents]=useState<Agent[]>([]),[projects,setProjects]=useState<Project[]>([]),[docs,setDocs]=useState<Doc[]>([]),[notes,setNotes]=useState<Note[]>([]),[tasks,setTasks]=useState<Task[]>([]),[events,setEvents]=useState<EventRow[]>([]);
  const [project,setProject]=useState('oficina-demo'),[agentId,setAgentId]=useState('xip'),[error,setError]=useState(''),[online,setOnline]=useState(true),[modal,setModal]=useState<{type:string;doc?:Doc;project?:Project;recipient?:string;draft?:string}|null>(null),[busy,setBusy]=useState(false),[memoryTab,setMemoryTab]=useState('rule'),[search,setSearch]=useState('');
  const [selectedTask,setSelectedTask]=useState<string|null>(null),[ctx,setCtx]=useState<Context|null>(null);
  const taskKey=useRef<{objective:string;project:string;key:string}|null>(null);
  const owner=user?.role==='owner';
  const refresh=useCallback(async()=>{
-  try{const [a,p,d,n,t,e]=await Promise.all([api<Agent[]>('/agents'),api<Project[]>('/projects'),api<Doc[]>('/documents'),api<Note[]>('/knowledge'),api<Task[]>('/tasks'),api<EventRow[]>('/events')]);setAgents(a);setProjects(p);setDocs(d);setNotes(n);setTasks(t);setEvents(e);setOnline(true)}catch(e){setOnline(false);throw e}
+  try{const [a,p,d,n,t,e]=await Promise.all([api<Agent[]>('/agents'),api<Project[]>('/projects'),api<Doc[]>('/documents'),api<Note[]>('/knowledge'),api<Task[]>('/tasks'),api<EventRow[]>('/events')]);setAgents(a);setProjects(p);setDocs(d);setNotes(n);setTasks(t);setEvents(e);setOnline(true);setReady(true)}catch(e){setOnline(false);throw e}
  },[]);
- useEffect(()=>{api<User>('/auth/me').then(setUser).catch(()=>{}).finally(()=>setChecking(false));const handler=()=>{chatDrafts.current.clear();setUser(null)};window.addEventListener('office-unauthorized',handler);return()=>window.removeEventListener('office-unauthorized',handler)},[]);
- useEffect(()=>{if(!user)return;refresh().catch(e=>setError(e.message));const t=setInterval(()=>refresh().catch(()=>{}),2500);return()=>clearInterval(t)},[user,refresh]);
+ useEffect(()=>{refresh().catch(()=>{});const t=setInterval(()=>refresh().catch(()=>{}),2500);return()=>clearInterval(t)},[refresh]);
+ useEffect(()=>{
+  function shortcut(e:KeyboardEvent){
+   if(e.key==='Escape')setMobileMore(false)
+   if(!ready||dockChat||document.fullscreenElement||document.querySelector('dialog[open], [aria-modal=true]')||e.isComposing)return
+   const editing=e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]')
+   if(((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k')||(!editing&&e.key==='/'&&!e.ctrlKey&&!e.metaKey)){
+    e.preventDefault();setMobileMore(false);setFinder('search')
+   }
+  }
+  window.addEventListener('keydown',shortcut)
+  return()=>window.removeEventListener('keydown',shortcut)
+ },[ready,dockChat])
+ useEffect(()=>{window.scrollTo(0,0)},[page])
  useEffect(()=>{if(user?.agent_id)setAgentId(user.agent_id)},[user]);
  async function act(action:()=>Promise<unknown>){setBusy(true);setError('');try{await action();await refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
-  const selectedAgent=agents.find(a=>a.id===agentId)||agents[0];
+  const selectedAgent=owner?(agents.find(a=>a.id===agentId)||agents[0]):agents.find(a=>a.id===user.agent_id);
   const projectTasks=tasks.filter(t=>t.project_id===project),roots=projectTasks.filter(t=>!t.parent_id);
    const projectMembers=agents.filter(a=>projects.find(p=>p.id===project)?.agents.includes(a.id));
    const visibleMembers=projectMembers.filter(a=>owner||a.id===user?.agent_id);
@@ -122,7 +187,14 @@ function App(){
   const openChat=(aid:string)=>{setAgentId(aid);setPage('chat')};
    const openDockedChat=(aid:string)=>{if(!dockChat)dockTrigger.current=document.activeElement as HTMLElement;setAgentId(aid);setDockChat(true)};
    const closeDockedChat=()=>{setDockChat(false);requestAnimationFrame(()=>dockTrigger.current?.focus())};
-   useEffect(()=>{if(!dockChat)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();closeDockedChat()}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[dockChat]);
+   const dock=useRef<HTMLDialogElement>(null)
+   React.useLayoutEffect(()=>{
+    const dialog=dock.current
+    if(!dockChat||!dialog)return
+    dialog.showModal()
+    dialog.querySelector<HTMLButtonElement>('.chat-header button')?.focus()
+    return()=>dialog.close()
+   },[dockChat])
  async function createTask(objective:string,recipient:string,interval:string){
   const signature=JSON.stringify([objective,recipient,interval])
   if(!taskKey.current||taskKey.current.objective!==signature||taskKey.current.project!==project)taskKey.current={objective:signature,project,key:crypto.randomUUID()};
@@ -131,13 +203,13 @@ function App(){
  }
 
  function formScope(f:FormData){return {scope:f.get('scope'),agent_id:f.get('scope')==='agent'?f.get('agent_id'):null,project_id:f.get('scope')==='project'?f.get('project_id'):null}}
- async function formSubmit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);const text=(k:string)=>String(f.get(k)||'');await act(async()=>{
+ async function formSubmit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();if(!online||busy)return;const f=new FormData(e.currentTarget);const text=(k:string)=>String(f.get(k)||'');await act(async()=>{
   if(modal?.type==='task')await createTask(text('objective'),text('recipient'),text('interval'));
   else if(modal?.type==='agent'){
    const agent=await post<Agent>('/agents',{
     name:text('name'),function:text('function'),color:text('color'),department:text('department'),
      keywords:text('keywords').split(',').map(s=>s.trim()).filter(Boolean),project_id:f.get('project_id'),
-     appearance:{hairstyle:text('hairstyle'),hair_color:text('hair_color'),accessory:text('accessory')}
+     appearance:{hairstyle:text('hairstyle'),hair_color:text('hair_color'),accessory:text('accessory'),skin:text('skin')}
    })
     if(f.get('project_id'))setCreated(agent.id)
     else {setAgentId(agent.id);setPage('chat')}
@@ -153,12 +225,63 @@ function App(){
    await post('/knowledge',{...formScope(f),content:text('content'),source:text('source'),kind:'knowledge',topic_key:text('topic')||null,expires_at:text('expires')?new Date(text('expires')).toISOString():null});setModal(null);
   }
  })}
- if(checking)return <div className="loading"><Armchair size={40}/><p>Abriendo la oficina…</p></div>;
- if(!user)return <Login done={setUser}/>;
+ if(!ready)return online?<Loading/>:<div className="loading" role="status"><WifiOff/><p>No se pudo abrir la oficina. Reintentando conexión…</p><button className="secondary" onClick={()=>refresh().catch(()=>{})}>Reintentar</button></div>
  const taskDetail=projectTasks.find(t=>t.id===selectedTask);
-   return <div className="shell"><a href="#main" className="skip">Saltar al contenido</a><aside className="sidebar"><div className="brand"><Armchair size={28}/><span>oficina<span className="brand-accent">.ia</span></span></div><div className="workspace-label">ESPACIO DE TRABAJO</div><nav aria-label="Navegación principal">{nav.map(([key,label,Icon])=><button key={key} aria-current={page===key?'page':undefined} className={page===key?'nav-active':''} onClick={()=>{setPage(key);setMobileMore(false);setError('')}}><Icon size={19}/><span>{label}</span>{key==='tasks'&&reviewRoots.length>0&&<b className="nav-count" aria-hidden="true">{reviewRoots.length}</b>}</button>)}<button className="mobile-more" aria-expanded={mobileMore} onClick={()=>setMobileMore(!mobileMore)}><MoreHorizontal size={19}/><span>Más</span></button></nav>{mobileMore&&<div className="mobile-more-menu">{nav.slice(2).map(([key,label,Icon])=><button key={key} onClick={()=>{setPage(key);setMobileMore(false)}}><Icon size={17}/>{label}</button>)}</div>}<div className="team-label">TU EQUIPO <span>{visibleMembers.length}</span></div><div className="team-list">{visibleMembers.map(a=><button key={a.id} onClick={()=>openChat(a.id)}><Avatar agent={a} size={32}/><span>{a.name}</span><i className={liveAgents.has(a.id)?'working':''}/></button>)}</div><div className="sidebar-bottom"><div className="local-card"><ShieldCheck size={18}/><div><strong>Modo demostración</strong><small>Sin acciones externas</small></div></div><button className="logout" onClick={()=>act(async()=>{await post('/auth/logout');chatDrafts.current.clear();setUser(null)})}><LogOut size={17}/> Cerrar sesión</button></div></aside>
-  <div className="workspace"><header className="topbar"><div className="breadcrumb">Mi espacio <ChevronRight size={14}/><strong>{nav.find(n=>n[0]===page)?.[1]}</strong></div><div className="topbar-right"><span className={'connection '+(!online?'offline':'')}><i/>{online?'Conectado':'Sin conexión'}</span><button className="profile-dot" aria-label="Cerrar sesión de la oficina" title="Cerrar sesión" onClick={()=>act(async()=>{await post('/auth/logout');chatDrafts.current.clear();setUser(null)})}>{user.username.slice(0,1).toUpperCase()}</button></div></header>
-  <main id="main"><div className={'page-top '+(page==='office'?'page-top-office':'')}><div><span className="eyebrow">OFICINA IA / {page==='office'?'ESPACIO DE TRABAJO':nav.find(n=>n[0]===page)?.[1].toUpperCase()}</span><h1>{page==='office'?'Tu oficina':nav.find(n=>n[0]===page)?.[1]}</h1>{page!=='office'&&<p className="subtitle">Un espacio persistente, con fuentes claras y cambios revisables.</p>}</div><div className="page-tools"><label className="sr-only" htmlFor="project-select">Proyecto activo</label><select id="project-select" value={project} onChange={e=>setProject(e.target.value)}>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="icon-btn" aria-label="Actualizar datos" onClick={()=>act(refresh)}><RefreshCw size={18}/></button></div></div>
+ const navigate=(key:string)=>{setPage(key);setMobileMore(false);setError('')}
+ const signOut=async()=>{try{await post('/auth/logout');chatDrafts.current.clear();logout()}catch(e){setError((e as Error).message)}}
+ const createAgent=()=>{setError('');setModal({type:'agent'})}
+ const activeProject=projects.find(p=>p.id===project)
+ const accessible=activeProject&&(owner||activeProject.agents.includes(user.agent_id||''))
+ const searchableTasks=accessible?roots.filter(t=>owner||t.agent_id===user.agent_id):[]
+ const alerts=searchableTasks.filter(t=>['in_review','blocked','failed'].includes(t.status))
+ const taskLink=(t:Task)=>({id:'task:'+t.id,group:'Tarea · '+STATUS[t.status],label:t.objective,run:()=>{
+  navigate('tasks');setTaskFilter('all');setSelectedTask(t.id)
+  requestAnimationFrame(()=>document.querySelector('.task-detail')?.scrollIntoView({block:'start'}))
+ }})
+ const items:Shortcut[]=finder==='alerts'?alerts.map(taskLink):finder==='search'?[
+  ...nav.map(([key,label])=>({id:'page:'+key,group:'Ir a',label,run:()=>navigate(key)})),
+  ...projects.filter(p=>owner||p.agents.includes(user.agent_id||'')).map(p=>({id:'project:'+p.id,group:'Proyecto',label:p.name,run:()=>{setProject(p.id);navigate('office')}})),
+  ...visibleMembers.map(a=>({id:'agent:'+a.id,group:'Conversar',label:a.name,run:()=>openChat(a.id)})),
+  ...searchableTasks.map(taskLink),
+  ...docs.filter(d=>d.scope==='global'||(accessible&&d.scope==='project'&&d.project_id===project)).map(d=>({
+   id:'doc:'+d.id,group:d.kind==='decision'?'Decisión':'Regla',label:d.title,run:()=>{setMemoryTab(d.kind);setSearch(d.title);navigate('memory')}
+  }))
+ ]:[]
+ const themeLabel=dark?'Usar tema claro':'Usar tema oscuro'
+ return <div className={'shell'+(collapsed?' compact':'')}><a href="#main" className="skip">Saltar al contenido</a>
+  <aside className="sidebar" id="sidebar">
+   <div className="brand"><Armchair size={28}/><span>oficina<span className="brand-accent">.ia</span></span></div>
+   <div className="workspace-label">NAVEGACIÓN</div>
+   <nav aria-label="Navegación principal">{nav.map(([key,label,Icon])=>
+    <button key={key} title={label} aria-label={label} aria-current={page===key?'page':undefined} className={page===key?'nav-active':''} onClick={()=>navigate(key)}>
+     <Icon size={19}/><span data-short={key==='chat'?'Chat':key==='memory'?'Memoria':key==='office'?'Oficina':label}>{label}</span>{key==='tasks'&&reviewRoots.length>0&&<b className="nav-count" aria-hidden="true">{reviewRoots.length}</b>}
+    </button>)}
+    <button className={'mobile-more '+(['tasks','audit'].includes(page)?'nav-active':'')} aria-expanded={mobileMore} onClick={()=>setMobileMore(!mobileMore)}><MoreHorizontal size={19}/><span>Más</span></button>
+   </nav>
+   {mobileMore&&<div className="mobile-more-menu">{nav.slice(2).map(([key,label,Icon])=><button key={key} onClick={()=>navigate(key)}><Icon size={17}/>{label}</button>)}</div>}
+   <div className="team-label">TU EQUIPO <span>{visibleMembers.length}</span></div>
+   <div className="team-list">{visibleMembers.map(a=><button key={a.id} onClick={()=>openChat(a.id)}><Avatar agent={a} size={32}/><span>{a.name}</span><i className={liveAgents.has(a.id)?'working':''}/></button>)}</div>
+   <div className="sidebar-bottom"><div className="local-card"><ShieldCheck size={18}/><div><strong>Modo demostración</strong><small>Sin acciones externas</small></div></div><button className="logout" onClick={signOut}><LogOut size={17}/> Cerrar sesión</button></div>
+  </aside>
+  <div className="workspace"><header className="topbar">
+   <div className="breadcrumb">
+    <button className="icon-btn fold" aria-label={collapsed?'Expandir menú':'Plegar menú'} aria-expanded={!collapsed} aria-controls="sidebar" onClick={toggleCollapsed}>{collapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button>
+    <span>Mi espacio</span><ChevronRight size={14}/><strong>{nav.find(n=>n[0]===page)?.[1]}</strong>
+   </div>
+   <div className="topbar-right">
+    <button className="icon-btn global-search" aria-label="Buscar en la oficina" aria-keyshortcuts="Control+k Meta+k /" title="Buscar (Ctrl + K o /)" onClick={()=>{setMobileMore(false);setFinder('search')}}><Search size={17}/><span>Buscar</span><kbd>Ctrl K</kbd></button>
+    <span className={'connection '+(!online?'offline':'')}><i/>{online?'Conectado':'Sin conexión'}</span>
+    <button className="icon-btn" aria-label={themeLabel} title={themeLabel} onClick={toggleDark}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
+    <button className="icon-btn bell" aria-label={`Notificaciones (${alerts.length})`} title="Notificaciones" onClick={()=>{setMobileMore(false);setFinder('alerts')}}><Bell size={18}/>{alerts.length>0&&<b>{alerts.length}</b>}</button>
+    <button className="profile-dot" aria-label="Cerrar sesión de la oficina" title="Cerrar sesión" onClick={signOut}>{user.username.slice(0,1).toUpperCase()}</button>
+   </div>
+  </header>
+  {finder&&<Finder alerts={finder==='alerts'} items={items} close={()=>setFinder(null)}/>}
+  <main id="main"><div className={'page-top '+(page==='office'?'page-top-office':'')}><div>
+   <h1>{page==='office'?'Tu oficina':nav.find(n=>n[0]===page)?.[1]}</h1>
+   {page==='chat'&&<p className="subtitle">Elige un agente y decide si quieres hablar en privado o en el proyecto.</p>}
+   {page==='memory'&&<p className="subtitle">Consulta las fuentes y compara propuestas con las versiones vigentes.</p>}
+  </div><div className="page-tools"><label className="sr-only" htmlFor="project-select">Proyecto activo</label><select id="project-select" value={project} onChange={e=>{setProject(e.target.value);setSelectedTask(null);setTaskFilter('all')}}>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="icon-btn" aria-label="Actualizar datos" onClick={()=>refresh().catch(()=>{})}><RefreshCw size={18}/></button></div></div>
  {error&&<div className="alert" role="alert"><span>{error}</span><button aria-label="Cerrar error" className="icon-btn" onClick={()=>setError('')}><X size={18}/></button></div>}{!online&&<div className="offline-banner"><WifiOff size={17}/> Mostrando los últimos datos recibidos. Reintentando conexión…</div>}
   {page==='office'&&<>
   <section className="office-summary" aria-label="Resumen del proyecto">
@@ -167,13 +290,13 @@ function App(){
     <button className="summary-review" disabled={!reviewRoots.length} onClick={()=>{setTaskFilter('in_review');setPage('tasks');setSelectedTask(reviewRoots[0]?.id??null)}}>
     <strong>{reviewRoots.length}</strong><span>{reviewRoots.length===1?'por revisar':'por revisar'}</span><ArrowRight size={16}/>
    </button>
-   {owner&&<button className="secondary small-btn add-agent" disabled={!online} onClick={()=>{setError('');setModal({type:'agent'})}}><Plus size={16}/>Nuevo agente</button>}
+   {owner&&<button className="secondary small-btn add-agent" disabled={!online} onClick={createAgent}><Plus size={16}/>Nuevo agente</button>}
   </section>
   <Studio key={project+':'+created} initialFocus={created} agents={visibleMembers} tasks={projectTasks}
- events={events} project={projects.find(p=>p.id===project)} owner={owner} online={online}
+ events={events} project={activeProject} owner={owner} online={online} onCreate={owner&&online?createAgent:undefined}
   canStart={owner||user.agent_id==='xip'} openChat={openDockedChat} start={()=>setModal({type:'task'})}
   inspect={id=>{setSelectedTask(id);setPage('tasks')}}/><section className="panel recent"><div className="panel-head"><h2>Actividad reciente</h2><button className="text-button" onClick={()=>setPage('audit')}>Ver actividad <ArrowUpRight size={15}/></button></div><EventList events={events.slice(0,4)} agents={agents}/></section></>}
-  {page==='chat'&&selectedAgent&&<Chat key={project+':'+selectedAgent.id} assign={owner?(draft)=>setModal({type:'task',recipient:selectedAgent.id,draft}):undefined} agent={selectedAgent} agents={agents.filter(a=>owner||a.id===user.agent_id)} setAgent={setAgentId} project={project} projects={projects} act={act} refresh={refresh} drafts={chatDrafts.current}/>}
+  {page==='chat'&&selectedAgent&&<Chat online={online} key={project+':'+selectedAgent.id} assign={owner?(draft)=>setModal({type:'task',recipient:selectedAgent.id,draft}):undefined} agent={selectedAgent} agents={agents.filter(a=>owner||a.id===user.agent_id)} setAgent={setAgentId} project={project} projects={projects} act={act} refresh={refresh} drafts={chatDrafts.current}/>}
  {page==='memory'&&<><div className="toolbar"><div className="tabs" role="tablist" aria-label="Tipo de memoria">{[['rule','Reglas'],['knowledge','Conocimiento'],['decision','Decisiones']].map(([key,label])=><button role="tab" aria-selected={memoryTab===key} key={key} className={memoryTab===key?'chosen':''} onClick={()=>setMemoryTab(key)}>{label}</button>)}</div><div className="toolbar-actions"><label className="search"><Search size={16}/><span className="sr-only">Buscar en memoria</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar en memoria…"/></label><a className="button secondary" href="/api/export?format=markdown"><Download size={16}/> Exportar</a><button className="primary" onClick={()=>setModal({type:memoryTab==='knowledge'?'note':'document'})}><Plus size={16}/> Nueva {memoryTab==='knowledge'?'nota':memoryTab==='decision'?'decisión':'regla'}</button></div></div><div className="notice"><ShieldCheck size={17}/><span>Las propuestas no cambian las instrucciones vigentes hasta que el propietario las aprueba. Las fuentes caducadas quedan fuera del contexto.</span></div>
  {memoryTab==='knowledge'?<div className="memory-grid">{notes.filter(n=>(n.content+' '+n.source).toLowerCase().includes(search.toLowerCase())).map(n=><article key={n.id} className="panel note-card"><div className="card-meta"><span>{scopeName(n)}</span><Badge status={n.stale?'Caducado':n.status}/></div><p className="preserve">{n.content}</p><p className="source-text">{n.source}</p><small className="muted">Verificado: {when(n.verified_at)}{n.expires_at&&<> · Caduca: {when(n.expires_at)}</>}</small>{owner&&<div className="card-actions">{n.status==='proposed'&&<button className="primary small-btn" disabled={busy} onClick={()=>act(()=>post('/knowledge/'+n.id+'/approve',{expected_version:n.revision}))}><Check size={15}/> Verificar</button>}{n.status!=='archived'&&<button className="text-button" disabled={busy} onClick={()=>act(()=>post('/knowledge/'+n.id+'/archive'))}>Archivar</button>}<button className="text-button danger" disabled={busy} onClick={()=>{if(confirm('¿Eliminar esta nota de forma permanente?'))act(()=>api('/knowledge/'+n.id,{method:'DELETE'}))}}>Eliminar</button></div>}</article>)}</div>:<div className="documents">{docs.filter(d=>d.kind===memoryTab&&(d.title+' '+d.versions.map(v=>v.content).join(' ')).toLowerCase().includes(search.toLowerCase())).map(d=>{const current=d.versions.find(v=>v.version===d.head_version);return <article className="panel doc-card" key={d.id}><div className="card-meta"><span>{scopeName(d)}</span><Badge status={d.archived?'archived':d.head_version?'active':'proposed'}/></div><div className="doc-heading"><h2>{d.title}</h2><span className="muted small">Vigente: {d.head_version?'v'+d.head_version:'sin aprobar'}</span></div>{current&&<p className="preserve current-rule">{current.content}</p>}<details open={d.versions.some(v=>v.status==='proposed')}><summary>Historial y propuestas · {d.versions.length} versiones</summary><div className="versions">{d.versions.map(v=><div key={v.id} className={'version '+v.status}><div className="version-heading"><strong>Versión {v.version}</strong><Badge status={v.status}/><small>{when(v.created_at)}</small></div>{v.status==='proposed'&&current&&<div className="diff-grid"><div><small>VIGENTE · v{current.version}</small><pre className="diff-old">{current.content}</pre></div><div><small>PROPUESTA · v{v.version}</small><pre className="diff-new">{v.content}</pre></div></div>}{!(v.status==='proposed'&&current)&&<p className="preserve">{v.content}</p>}<p className="source-text">Motivo: {v.reason}<br/>Fuente: {v.source}</p>{v.status==='proposed'&&owner&&!d.archived&&<div className="card-actions"><button className="primary small-btn" disabled={busy} onClick={()=>act(()=>post('/versions/'+v.id+'/approve',{expected_version:d.head_version}))}><Check size={15}/> Aprobar v{v.version}</button><button className="secondary small-btn" disabled={busy} onClick={()=>act(()=>post('/versions/'+v.id+'/reject'))}>Rechazar</button></div>}</div>)}</div></details><div className="card-actions">{!d.archived&&<button className="secondary small-btn" onClick={()=>setModal({type:'correction',doc:d})}>Proponer corrección</button>}{owner&&!d.archived&&<button className="text-button" onClick={()=>act(()=>post('/documents/'+d.id+'/archive'))}>Archivar</button>}</div></article>})}{docs.filter(d=>d.kind===memoryTab).length===0&&<Empty title="Todavía no hay documentos">Crea una propuesta para empezar a construir memoria revisable.</Empty>}</div>}</>}
  {page==='projects'&&<><div className="toolbar"><p className="muted">La colaboración comienza con un ámbito y permisos claros.</p>{owner&&<button className="primary" onClick={()=>setModal({type:'project'})}><Plus size={17}/> Nuevo proyecto</button>}</div><div className="project-grid">{projects.map(p=><article className="panel project-card" key={p.id}><div className="project-symbol"><Folder size={28}/></div><span className="badge active">ACTIVO</span><h2>{p.name}</h2><p>{p.summary}</p><div className="member-avatars">{agents.filter(a=>p.agents.includes(a.id)).map(a=><span title={a.name} key={a.id}><Avatar agent={a} size={36}/><small>{a.name}</small></span>)}</div><div className="project-metrics"><span>{tasks.filter(t=>t.project_id===p.id&&!t.parent_id).length} colaboraciones</span><span>{docs.filter(d=>d.project_id===p.id&&d.kind==='decision'&&d.head_version>0).length} decisiones</span></div><div className="card-actions"><button className="secondary small-btn" onClick={()=>{setProject(p.id);setPage('tasks')}}>Abrir proyecto <ArrowRight size={15}/></button>{owner&&<button className="text-button" onClick={()=>setModal({type:'project',project:p})}>Editar permisos</button>}</div></article>)}</div></>}
@@ -187,7 +310,10 @@ function App(){
  {taskDetail.schedule_id&&' · Ejecución programada'}</p>}<div className="child-tasks">{tasks.filter(t=>t.parent_id===taskDetail.id).map(t=><div key={t.id}><strong>{agents.find(a=>a.id===t.agent_id)?.name}</strong><Badge status={t.status}/><details><summary>Ver aportación</summary><p className="preserve">{t.result||'El especialista aún no ha guardado un resultado.'}</p><Sources sources={t.sources}/></details></div>)}</div>{taskDetail.result&&<details open={taskDetail.status==='in_review'}><summary>Propuesta reunida por Xip</summary><p className="preserve">{taskDetail.result}</p><Sources sources={taskDetail.sources}/></details>}<div className="card-actions">{owner&&taskDetail.status==='in_review'&&<button className="primary" disabled={busy} onClick={()=>act(()=>post('/tasks/'+taskDetail.id+'/approve'))}><CheckCheck size={18}/> Aprobar decisión y completar</button>}{owner&&['pending','in_progress'].includes(taskDetail.status)&&<button className="secondary" disabled={busy} onClick={()=>act(()=>post('/tasks/'+taskDetail.id+'/state',{status:'blocked'}))}>Pausar tarea</button>}{owner&&['blocked','failed'].includes(taskDetail.status)&&<button className="secondary" disabled={busy} onClick={()=>act(()=>post('/tasks/'+taskDetail.id+'/state',{status:'pending'}))}>Reintentar</button>}</div></article>}{roots.length===0&&<Empty title="El siguiente proyecto empieza con una idea">Crea una colaboración para ver cómo se reparte el trabajo.</Empty>}</>}
  {page==='audit'&&<section className="panel audit"><div className="panel-head"><div><h2>La memoria de lo que ocurre</h2><p>Eventos guardados por la API y el trabajador. Sin contraseñas ni contenidos del chat.</p></div><span className="badge active">{events.length} EVENTOS RECIENTES</span></div><EventList events={events} agents={agents}/></section>}
   <footer className="main-footer"><span>oficina.ia <b>·</b> Un lugar para pensar juntos.</span><span>MVP local · Adaptador simulado</span></footer></main></div>
-  {page==='office'&&dockChat&&selectedAgent&&<div className="chat-dock" role="dialog" aria-modal="true" aria-label={'Conversación con '+selectedAgent.name}><button className="chat-dock-backdrop" aria-label="Cerrar conversación flotante" onClick={closeDockedChat}/><div className="chat-dock-window"><Chat key={'dock:'+project+':'+selectedAgent.id} assign={owner?(draft)=>setModal({type:'task',recipient:selectedAgent.id,draft}):undefined} agent={selectedAgent} agents={agents.filter(a=>owner||a.id===user.agent_id)} setAgent={openDockedChat} project={project} projects={projects} act={act} refresh={refresh} drafts={chatDrafts.current} docked onClose={closeDockedChat}/></div></div>}
+  {page==='office'&&dockChat&&selectedAgent&&<dialog ref={dock} className="chat-dock" aria-label={'Conversación con '+selectedAgent.name} onCancel={e=>{e.preventDefault();closeDockedChat()}}>
+   <button className="chat-dock-backdrop" aria-label="Cerrar conversación flotante" onClick={closeDockedChat}/>
+   <div className="chat-dock-window"><Chat online={online} key={'dock:'+project+':'+selectedAgent.id} assign={owner?(draft)=>setModal({type:'task',recipient:selectedAgent.id,draft}):undefined} agent={selectedAgent} agents={agents.filter(a=>owner||a.id===user.agent_id)} setAgent={openDockedChat} project={project} projects={projects} act={act} refresh={refresh} drafts={chatDrafts.current} docked onClose={closeDockedChat}/></div>
+  </dialog>}
  {modal&&<Modal title={modal.type==='agent'?'Nuevo agente':modal.type==='task'?'Una nueva colaboración':modal.type==='project'?(modal.project?'Permisos del proyecto':'Un nuevo proyecto'):modal.type==='correction'?'Proponer una corrección':modal.type==='note'?'Guardar conocimiento':'Una nueva propuesta'} close={()=>setModal(null)}><form className="editor-form" onSubmit={formSubmit}>
  {modal.type==='agent'?<AgentFields project={projects.find(p=>p.id===project)}/>:modal.type==='task'?<><p className="muted">Encargo compartido en {projectName(project)}. Solo se envía el objetivo. Xip coordina las derivaciones según la especialidad y los permisos del proyecto.</p>
  {owner&&<div className="form-row">
@@ -199,7 +325,8 @@ function App(){
  </div>}
  <label>¿Qué quieres preparar?<textarea aria-label="¿Qué quieres preparar?" name="objective" required minLength={5} maxLength={3000} defaultValue={modal.draft??'Prepara una propuesta para documentar la calefacción del apartamento'} rows={4}/></label>
  <small>La primera ejecución empieza ahora. Puedes pausar las siguientes desde Tareas. Cada propuesta requiere revisión.</small></>:modal.type==='project'?<><label>Nombre<input name="name" required minLength={3} maxLength={120} defaultValue={modal.project?.name}/></label><label>Resumen<textarea aria-label="Resumen" name="summary" required minLength={3} maxLength={2000} defaultValue={modal.project?.summary}/></label><fieldset><legend>Agentes autorizados para leer y proponer</legend>{agents.map(a=><label className="checkbox" key={a.id}><input type="checkbox" name="agents" value={a.id} defaultChecked={modal.project?modal.project.agents.includes(a.id):true}/><Avatar agent={a} size={27}/>{a.name}</label>)}</fieldset></>:<>{modal.type!=='correction'&&<ScopeFields initialAgent={agentId} initialProject={project} agents={agents} projects={projects} user={user}/>} {modal.type==='document'&&<label>Título<input name="title" required minLength={3} maxLength={160}/></label>}<label>{modal.type==='note'?'Conocimiento':'Contenido'}<textarea aria-label={modal.type==='note'?'Conocimiento':'Contenido'} name="content" rows={6} required minLength={3} maxLength={modal.type==='note'?8000:12000} defaultValue={modal.doc?.versions.find(v=>v.version===modal.doc?.head_version)?.content||''}/></label>{modal.type!=='note'&&<label>Motivo del cambio<input name="reason" required minLength={3} maxLength={1200}/></label>}<label>Fuente<input name="source" required minLength={3} maxLength={400} placeholder="Documento, observación o referencia verificable"/></label>{modal.type==='note'&&<><label>Tema opcional para contrastar fuentes<input name="topic" minLength={2} maxLength={100} placeholder="Ej.: consigna-nocturna-demo"/></label><label>Caducidad opcional<input type="datetime-local" name="expires"/></label></>}<p className="muted small">Se guardará como propuesta. No estará vigente sin revisión.</p></>}
- {error&&<p className="form-error" role="alert">{error}</p>}<div className="modal-actions"><button type="button" className="secondary" onClick={()=>setModal(null)}>Cancelar</button><button className="primary" disabled={busy}>{busy?'Guardando…':modal.type==='agent'?'Crear agente':modal.type==='task'?'Empezar colaboración':modal.type==='project'?'Guardar proyecto':'Guardar propuesta'}<ArrowRight size={16}/></button></div></form></Modal>}
+ {!online&&<p className="offline-banner" role="status">Sin conexión. Podrás guardar cuando vuelva la red.</p>}
+ {error&&<p className="form-error" role="alert">{error}</p>}<div className="modal-actions"><button type="button" className="secondary" onClick={()=>setModal(null)}>Cancelar</button><button className="primary" disabled={busy||!online}>{busy?'Guardando…':modal.type==='agent'?'Crear agente':modal.type==='task'?'Empezar colaboración':modal.type==='project'?'Guardar proyecto':'Guardar propuesta'}<ArrowRight size={16}/></button></div></form></Modal>}
  </div>
 }
 
@@ -239,7 +366,7 @@ function HistorySearch({agent,project,close}:{agent:Agent;project?:string;close:
  </div></Modal>
 }
 
-function Chat({agent,agents,setAgent,project,projects,act,refresh,assign,drafts,docked=false,onClose}:{assign?:(draft:string)=>void;agent:Agent;agents:Agent[];setAgent:(id:string)=>void;project:string;projects:Project[];act:(f:()=>Promise<unknown>)=>Promise<void>;refresh:()=>Promise<void>;drafts:Map<string,string>;docked?:boolean;onClose?:()=>void}){
+function Chat({online,agent,agents,setAgent,project,projects,act,refresh,assign,drafts,docked=false,onClose}:{online:boolean;assign?:(draft:string)=>void;agent:Agent;agents:Agent[];setAgent:(id:string)=>void;project:string;projects:Project[];act:(f:()=>Promise<unknown>)=>Promise<void>;refresh:()=>Promise<void>;drafts:Map<string,string>;docked?:boolean;onClose?:()=>void}){
  const [archive,setArchive]=useState(false)
  const member=projects.some(p=>p.id===project&&p.agents.includes(agent.id))
  const [preferPrivate,setPrivateChat]=useState(false)
@@ -252,7 +379,48 @@ function Chat({agent,agents,setAgent,project,projects,act,refresh,assign,drafts,
  useEffect(()=>{let active=true;if(conversation)api<ChatMessage[]>('/conversations/'+conversation+'/messages').then(v=>{if(active)setMessages(v)}).catch(e=>setLocalError(e.message));return()=>{active=false}},[conversation]);
   async function send(e:React.FormEvent){e.preventDefault();if(!draft.trim())return;setSending(true);setLocalError('');try{let id=conversation;if(!id){const c=await post<Conversation>('/conversations',{agent_id:agent.id,project_id:privateChat?null:project,title:draft.slice(0,70)});id=c.id;setConversation(id)}const result=await post<{message:ChatMessage;context:Context}>('/conversations/'+id+'/messages',{content:draft});setContext(result.context);setDraft('');drafts.delete(draftKey);setMessages(await api<ChatMessage[]>('/conversations/'+id+'/messages'));await loadConversations();await refresh()}catch(e){setLocalError((e as Error).message)}finally{setSending(false)}}
  async function inspectContext(){try{setContext(await api<Context>('/context?agent_id='+agent.id+(privateChat?'':'&project_id='+project)))}catch(e){setLocalError((e as Error).message)}}
-  return <div className={'chat-layout '+(docked?'chat-layout-docked':'')}><aside className="panel chat-aside"><h2>Elige una perspectiva</h2>{agents.map(a=><button className={'chat-agent '+(agent.id===a.id?'selected':'')} key={a.id} onClick={()=>setAgent(a.id)}><Avatar agent={a} size={38}/><span><strong>{a.name}</strong><small>{a.department}</small></span></button>)}<hr/><div className="section-title"><h3>Conversaciones</h3><button className="icon-btn" aria-label="Nueva conversación" onClick={()=>{setConversation(null);setMessages([]);setContext(null)}}><Plus size={17}/></button></div>{conversations.filter(c=>privateChat?!c.project_id:c.project_id===project).map(c=><button className={'conversation-link '+(conversation===c.id?'selected':'')} key={c.id} onClick={()=>setConversation(c.id)}>{c.title}<small>{when(c.created_at)}</small></button>)}</aside><section className="panel chat-main"><div className="chat-header"><Avatar agent={agent}/><div><h2>{agent.name}</h2><p>{agent.function}</p></div><span className="badge active">SIMULADO</span>{docked&&<button className="icon-btn" aria-label="Cerrar chat" onClick={onClose}>×</button>}</div>{archive&&<HistorySearch agent={agent} project={privateChat?undefined:project} close={()=>setArchive(false)}/>}<div className="chat-scope"><label className="checkbox"><input type="checkbox" checked={privateChat} disabled={sending||!member} onChange={e=>{const targetPrivate=e.target.checked;setPrivateChat(targetPrivate);setDraft(drafts.get(agent.id+':'+(targetPrivate?'private':'project:'+project))||'')}}/> Conversación privada</label><small>{!member?'Sin acceso al proyecto activo':privateChat?'Solo el cuaderno de este agente y reglas globales':projects.find(p=>p.id===project)?.name}</small><button className="text-button" onClick={()=>setArchive(true)}><History size={15}/> Buscar historial</button>{assign&&!privateChat&&<button className="text-button" onClick={()=>assign(draft)}>Encargar o programar</button>}<button className="text-button" onClick={inspectContext}>Ver contexto recuperado</button></div><div className="messages" aria-live="polite">{messages.length===0&&<Empty title={'¿Qué preparamos con '+agent.name+'?'}>Puedes consultar reglas o pedir una propuesta. Sus respuestas son deterministas y no realizan acciones reales.</Empty>}{messages.map(m=><article className={'chat-message '+m.role} key={m.id}><strong>{m.role==='user'?'Tú':agent.name}</strong><p className="preserve">{m.content}</p>{m.sources.length>0&&<Sources sources={m.sources}/>}<time>{when(m.created_at)}</time></article>)}</div>{localError&&<p className="form-error" role="alert">{localError}</p>}{context&&<details className="context-box" open><summary>Contexto · {context.used_characters}/{context.budget_characters} caracteres</summary>{context.warnings.map(w=><p className="notice" key={w}>{w}</p>)}{context.sources.filter(s=>s.kind==='history'||s.kind==='result').map(s=><p key={s.id} className="recall"><strong>{s.kind==='history'?'Dijiste':'Trabajo anterior'} · {when(s.verified_at)}</strong><br/>{s.content}</p>)}<Sources sources={context.sources}/><small>Recuperado: {when(context.retrieved_at)} · {context.omitted} fragmentos fuera del presupuesto</small></details>}<form className="chat-compose" onSubmit={send}><label className="sr-only" htmlFor={'message-input-'+(docked?'dock-':'')+agent.id}>Mensaje para {agent.name}</label><textarea id={'message-input-'+(docked?'dock-':'')+agent.id} required maxLength={8000} value={draft} onChange={e=>{setDraft(e.target.value);drafts.set(draftKey,e.target.value)}} placeholder={'Escribe a '+agent.name+'…'} rows={2}/><button className="primary" disabled={sending||!draft.trim()} aria-label="Enviar mensaje"><Send size={18}/>{sending?'Enviando…':'Enviar'}</button></form>{conversation&&<button className="text-button danger delete-chat" onClick={()=>{if(confirm('¿Eliminar esta conversación y sus notas automáticas?'))act(async()=>{await api('/conversations/'+conversation,{method:'DELETE'});setConversation(null);setMessages([]);await loadConversations()})}}>Eliminar conversación y notas asociadas</button>}</section></div>
+  const messageId='message-input-'+(docked?'dock-':'')+agent.id
+  const canSend=online&&!sending&&!!draft.trim()
+  return <div className={'chat-layout '+(docked?'chat-layout-docked':'')}>
+   <aside className="panel chat-aside">
+    <h2>Elige una perspectiva</h2>
+    {agents.map(a=><button className={'chat-agent '+(agent.id===a.id?'selected':'')} key={a.id} onClick={()=>setAgent(a.id)}><Avatar agent={a} size={38}/><span><strong>{a.name}</strong><small>{a.department}</small></span></button>)}
+    <hr/><div className="section-title"><h3>Conversaciones</h3><button className="icon-btn" aria-label="Nueva conversación" onClick={()=>{setConversation(null);setMessages([]);setContext(null)}}><Plus size={17}/></button></div>
+    {conversations.filter(c=>privateChat?!c.project_id:c.project_id===project).map(c=><button className={'conversation-link '+(conversation===c.id?'selected':'')} key={c.id} onClick={()=>setConversation(c.id)}>{c.title}<small>{when(c.created_at)}</small></button>)}
+   </aside>
+   <section className="panel chat-main">
+    <div className="chat-header"><Avatar agent={agent}/><div><h2>{agent.name}</h2><p>{agent.function}</p></div><span className="badge active">SIMULADO</span>{docked&&<button className="icon-btn" aria-label="Cerrar chat" onClick={onClose}><X size={20}/></button>}</div>
+    {archive&&<HistorySearch agent={agent} project={privateChat?undefined:project} close={()=>setArchive(false)}/>}
+    <div className="chat-scope">
+     <label className="checkbox"><input type="checkbox" checked={privateChat} disabled={sending||!member} onChange={e=>{const targetPrivate=e.target.checked;setPrivateChat(targetPrivate);setDraft(drafts.get(agent.id+':'+(targetPrivate?'private':'project:'+project))||'')}}/> Conversación privada</label>
+     <small>{!member?'Sin acceso al proyecto activo':privateChat?'Solo el cuaderno de este agente y reglas globales':projects.find(p=>p.id===project)?.name}</small>
+     <button className="text-button" onClick={()=>setArchive(true)}><History size={15}/> Buscar historial</button>
+     {assign&&!privateChat&&<button className="text-button" disabled={!online} onClick={()=>assign(draft)}>Encargar o programar</button>}
+     <button className="text-button" onClick={inspectContext}>Ver contexto recuperado</button>
+    </div>
+    <div className="messages" aria-live="polite">
+     {messages.length===0&&<Empty title={'¿Qué preparamos con '+agent.name+'?'}>Puedes consultar reglas o pedir una propuesta. Sus respuestas son deterministas y no realizan acciones reales.</Empty>}
+     {messages.map(m=><article className={'chat-message '+m.role} key={m.id}><strong>{m.role==='user'?'Tú':agent.name}</strong><p className="preserve">{m.content}</p>{m.sources.length>0&&<Sources sources={m.sources}/>}<time>{when(m.created_at)}</time></article>)}
+    </div>
+    {localError&&<p className="form-error" role="alert">{localError}</p>}
+    {context&&<details className="context-box" open>
+     <summary>Contexto · {context.used_characters}/{context.budget_characters} caracteres</summary>
+     {context.warnings.map(w=><p className="notice" key={w}>{w}</p>)}
+     {context.sources.filter(s=>s.kind==='history'||s.kind==='result').map(s=><p key={s.id} className="recall"><strong>{s.kind==='history'?'Dijiste':'Trabajo anterior'} · {when(s.verified_at)}</strong><br/>{s.content}</p>)}
+     <Sources sources={context.sources}/><small>Recuperado: {when(context.retrieved_at)} · {context.omitted} fragmentos fuera del presupuesto</small>
+    </details>}
+    {!online&&<p className="offline-banner" role="status">Sin conexión. El borrador se conserva en esta sesión.</p>}
+    <form className="chat-compose" onSubmit={e=>canSend?send(e):e.preventDefault()}>
+     <label className="sr-only" htmlFor={messageId}>Mensaje para {agent.name}</label>
+     <textarea id={messageId} required maxLength={8000} value={draft} readOnly={sending}
+      onChange={e=>{setDraft(e.target.value);drafts.set(draftKey,e.target.value)}}
+      onKeyDown={e=>{if(canSend&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form?.requestSubmit()}}}
+      placeholder={'Escribe a '+agent.name+'…'} rows={2}/>
+     <button className="primary" disabled={!canSend} aria-label="Enviar mensaje" aria-keyshortcuts="Control+Enter Meta+Enter" title="Enviar (Ctrl + Intro)"><Send size={18}/>{sending?'Enviando…':'Enviar'}</button>
+    </form>
+    {conversation&&<button className="text-button danger delete-chat" disabled={!online} onClick={()=>{if(confirm('¿Eliminar esta conversación y sus notas automáticas?'))act(async()=>{await api('/conversations/'+conversation,{method:'DELETE'});setConversation(null);setMessages([]);await loadConversations()})}}>Eliminar conversación y notas asociadas</button>}
+   </section>
+  </div>
 }
 
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);

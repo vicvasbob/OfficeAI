@@ -1,0 +1,40 @@
+.layout-editor {
+  width:min(620px,96vw);
+  max-width:96vw;
+  max-height:94dvh;
+  padding:clamp(12px,3vw,22px);
+  border:1px solid #d5ded3;
+  border-radius:16px;
+  color:#203b30;
+  background:white;
+  overflow:auto;
+  overscroll-behavior:contain;
+  box-shadow:0 12px 64px #162c3440;
+}
+.layout-editor::backdrop {background:#0b211e80}
+.layout-editor canvas {
+  display:block;
+  width:min(100%,52dvh);
+  height:auto;
+  margin:12px auto;
+  border-radius:8px;
+  cursor:pointer;
+}
+.layout-editor fieldset {border:0;padding:0;margin:0 0 14px;min-width:0}
+.layout-editor legend,.layout-editor label {font-size:12px;font-weight:650}
+.layout-editor legend {margin-bottom:5px}
+.layout-editor label {display:grid;min-width:0;gap:4px;flex:1 1 124px}
+.layout-editor select {width:100%;padding:7px;min-height:40px}
+.layout-actions {display:flex;align-items:end;gap:6px;flex-wrap:wrap}
+.layout-seats {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:12px 0}
+.layout-editor button:not(.primary) {
+  padding:8px 10px;
+  min-height:40px;
+  border:1px solid #cbd6cb;
+  border-radius:9px;
+  font-size:13px;
+  background:#f6f8f6;
+}
+.layout-editor button[aria-pressed=true] {background:#205e49;color:white}
+.layout-editor .primary {margin-left:auto}
+.layout-editor [role=alert] {color:#963e25;margin-bottom:12px}
