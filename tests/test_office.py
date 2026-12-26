@@ -448,7 +448,10 @@ def test_new_agent_appearance_is_validated_and_persisted(owner):
     response=owner.post('/api/agents',json=profile)
     assert response.status_code==201
     assert response.json()['appearance']==profile['appearance']
+    tinted={**profile, 'name':'Retrato alternativo','appearance':{**profile['appearance'],'skin':'#995f43'}}
+    assert owner.post('/api/agents',json=tinted).json()['appearance']==tinted['appearance']
     for appearance in [
+        {'skin':'#00ff00'},
         {'hairstyle':'unknown'},
         {'hair_color':'#ffffff'},
         {'accessory':'external'},

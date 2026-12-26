@@ -98,6 +98,7 @@ MAX_MEMBERS = 32
 
 
 class AgentAppearance(Input):
+    skin: Literal['#ffdbc4','#efbc91','#cb8963','#995f43','#704533'] | None = None
     hairstyle: Literal['short','curly','long','bob'] = 'short'
     hair_color: Literal['#35443f','#79442b','#8b6038','#6a4d75'] = '#35443f'
     accessory: Literal['none','glasses','headset','cap'] = 'none'
@@ -210,13 +211,97 @@ def me(user: User = Depends(current_user)):
     return serialize(user, ['password_hash'])
 
 
-@app.get('/api/agents')
-def agents(user: User = Depends(current_user), db: Session = Depends(session)):
+def directory_order():
     from .seed import AGENTS
     initial = {a[0]: i for i,a in enumerate(AGENTS)}
-    rows = db.scalars(select(Agent).order_by(case(initial, value=Agent.id, else_=len(initial)),
-                                            Agent.created_at, Agent.id)).all()
+    return case(initial, value=Agent.id, else_=len(initial)), Agent.created_at, Agent.id
+
+
+@app.get('/api/agents')
+def agents(user: User = Depends(current_user), db: Session = Depends(session)):
+    rows = db.scalars(select(Agent).order_by(*directory_order())).all()
     return [serialize(a) for a in rows]
+
+
+class Decoration(Input):
+    kind: Literal['print', 'clock', 'rug']
+    x: int = Field(strict=True, ge=1, le=28)
+    y: int = Field(strict=True, ge=1, le=17)
+    rotation: int = Field(strict=True, ge=0, le=270, multiple_of=90)
+
+
+class LayoutInput(Input):
+    expected_version: int = Field(strict=True, ge=0)
+    theme: Literal['warm', 'modern', 'future']
+    seats: list[str] = Field(max_length=4)
+    items: list[Decoration] = Field(max_length=12)
+
+    @field_validator('items')
+    @classmethod
+    def valid_cells(cls, items):
+        used = set()
+        for item in items:
+            cell = item.x, item.y
+            # Wall gaps and flat corridor tiles in office/world.ts.
+            valid = (item.y == 9 and item.x in (2, 7, 10, 15, 22, 27) if item.kind == 'rug'
+                     else item.y == 1 and item.x in (1, 6, 8, 14, 21, 28))
+            if not valid or cell in used:
+                raise ValueError('Posición no disponible para esta decoración')
+            used.add(cell)
+        return items
+
+
+def room_seats(db, user, project_id, room):
+    # Match visibleMembers and Studio: filter before slicing the ordered directory.
+    if 0 <= room < (MAX_MEMBERS + 3) // 4:
+        query = (select(Agent.id).join(Membership, Membership.agent_id == Agent.id)
+                 .where(Membership.project_id == project_id, Agent.id != 'xip'))
+        if user.role != 'owner':
+            query = query.where(Agent.id == user.agent_id)
+        ids = db.scalars(query.order_by(*directory_order()).offset(room * 4).limit(4)).all()
+        if ids or room == 0:
+            return ids
+    raise HTTPException(404, 'Sala no encontrada')
+
+
+@app.get('/api/projects/{project_id}/rooms/{room}/layout')
+def room_layout(project_id: str, room: int, user: User = Depends(current_user), db: Session = Depends(session)):
+    project_access(db, user, project_id)
+    ids = room_seats(db, user, project_id, room)
+    row = db.execute(text('SELECT version, theme, seats, items FROM room_layouts '
+                          'WHERE project_id=:project AND room=:room'),
+                     {'project': project_id, 'room': room}).mappings().one_or_none()
+    if not row:
+        return dict(version=0, theme='warm', seats=ids, items=[])
+    # Keep custom ordering when newly created specialists fill the room.
+    seats = [aid for aid in row.seats if aid in ids]
+    return {**row, 'seats': seats + [aid for aid in ids if aid not in seats]}
+
+
+@app.put('/api/projects/{project_id}/rooms/{room}/layout')
+def save_layout(project_id: str, room: int, data: LayoutInput,
+                user: User = Depends(current_user), db: Session = Depends(session)):
+    require_owner(user)
+    project = db.get(Project, project_id, with_for_update=True)
+    if not project or project.status != 'active':
+        raise HTTPException(404, 'Proyecto activo no encontrado')
+    if sorted(data.seats) != sorted(room_seats(db, user, project_id, room)):
+        raise HTTPException(422, 'Los puestos deben incluir a cada especialista de esta sala una vez')
+    key = {'project': project_id, 'room': room}
+    version = db.scalar(text('SELECT version FROM room_layouts WHERE project_id=:project AND room=:room'), key) or 0
+    if version != data.expected_version:
+        raise HTTPException(409, 'Otra sesión cambió la distribución. Recarga la sala antes de guardar.')
+    layout = data.model_dump(exclude={'expected_version'})
+    db.execute(text("""
+        INSERT INTO room_layouts(project_id, room, version, theme, seats, items)
+        VALUES (:project, :room, :version, :theme, CAST(:seats AS jsonb), CAST(:items AS jsonb))
+        ON CONFLICT (project_id, room) DO UPDATE SET version=excluded.version,
+            theme=excluded.theme, seats=excluded.seats, items=excluded.items
+    """), {**key, 'version': version + 1, 'theme': data.theme,
+           'seats': json.dumps(data.seats), 'items': json.dumps(layout['items'])})
+    event(db, user.id, 'layout.saved', f'{project_id}:{room}', project_id)
+    db.commit()
+    return {**layout, 'version': version + 1}
 
 
 def editable_project(db, project_id):
@@ -241,7 +326,7 @@ def new_agent(data: AgentInput, user: User = Depends(current_user), db: Session 
             raise HTTPException(409, 'El proyecto admite hasta 32 agentes')
     agent = db.scalar(insert(Agent).values(id=uid(), name=data.name, function=data.function,
         department=data.department or data.name, color=data.color, keywords=data.keywords,
-        appearance=data.appearance.model_dump())
+        appearance=data.appearance.model_dump(exclude_none=True))
         .on_conflict_do_nothing().returning(Agent))
     if not agent:
         raise HTTPException(409, 'Ya existe un agente con ese nombre')

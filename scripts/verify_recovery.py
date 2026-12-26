@@ -63,7 +63,7 @@ def fingerprints(database):
 from sqlalchemy import create_engine
 from app.db import engine
 e=create_engine(engine.url.set(database=sys.argv[1]))
-tables=['agents','projects','memberships','documents','document_versions','knowledge','tasks','conversations','messages','audit_events','schema_migrations']
+tables=['agents','projects','memberships','documents','document_versions','knowledge','tasks','conversations','messages','audit_events','schema_migrations','room_layouts']
 out={}
 with e.connect() as c:
  for table in tables:
@@ -146,7 +146,7 @@ print(json.dumps({'root':root,'child':child}))
     command('exec','-T','db','pg_restore','-U','oficina','--dbname='+target,'--exit-on-error','--no-owner','--no-acl',input=dump)
     restored=fingerprints(target)
     assert restored==before
-    passed('Fresh restore database exactly matches all 11 application/migration table fingerprints, including conversations')
+    passed(f'Fresh restore database matches {len(before)} table fingerprints, including conversations and room layouts')
     summary={'checked_at':stamp,'checks':checks,'backup_file':str(archive.relative_to(ROOT)),
              'backup_bytes':len(dump),'backup_sha256':hashlib.sha256(dump).hexdigest(),
              'restore_database':target,'table_fingerprints':before,
