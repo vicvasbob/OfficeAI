@@ -1,10 +1,10 @@
 # Relevo · motor pixel · 26-12-2026
 
-La rama de trabajo es `visual/office-engine`. No está integrada en `main`.
+`main` y `visual/office-engine` están en `dc46779`, más el cierre de pruebas de esta sesión. La web local sirve el motor pixel.
 
-Hecho: `web`, `api` y `worker` reconstruidos; migración `007_room_layouts.sql` aplicada; `dispatch.test.mjs` pasó contra http://127.0.0.1:38080. Siguiente acción: revisar reunión y descanso en esa web y no integrar en `main` hasta esa revisión. `scripts/e2e.py` sigue pendiente porque la imagen Playwright no terminó de descargarse.
+Siguiente tarea exacta: C5 en [CONTINUACION.md](CONTINUACION.md). Ordenar cada mueble con los pies, no solo los recortes de monitor y pared. Después C6, que un departamento nuevo ocupe una sala, y C7, `verify_recovery.py` con `room_layouts`.
 
-Hecho después: los muebles altos se reordenan con los pies. Sigue pendiente un editor que mueva escritorios, la medición del `dist` final y el teclado móvil nativo.
+No hace falta repetir `e2e.mjs` ni el banco de 45 casos salvo que C5 cambie la escena. `scripts/e2e.py` sigue sin usarse: en Windows se ejecuta `frontend/e2e.mjs` con Chrome local.
 
 # Relevo · V0 · 26-12-2026
 
