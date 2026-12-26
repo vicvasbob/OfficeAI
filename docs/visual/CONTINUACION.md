@@ -19,7 +19,9 @@ La oficina pixel está en `main` (`dc46779`) y en http://127.0.0.1:38080. Este p
 - C1 verificado. `node e2e.mjs` con Chrome local contra http://127.0.0.1:38080: 11 comprobaciones, sin errores JavaScript y sin infracciones axe en las pantallas analizadas. Capturas en `artifacts/e2e-cierre/`.
 - C2 verificado. `node frontend/visual-benchmark.mjs`: 45/45, 0 errores y 0 px de desbordamiento. FPS 58–60, clic 29–31 ms, heap 3,1–8,2 MiB. Informe `artifacts/benchmark/2026-12-26T20-53-27.514Z/`. No mide GPU ni un teléfono real.
 - C3 y C4: el relevo se corrige en el mismo cambio. Escritorio, memoria y oficina móvil se han mirado. La captura a página completa pinta la barra fija encima del contenido; no se toma como solapamiento real.
-- C5–C7 siguen abiertos.
+- C5 parcial. Los postes de los tabiques también tapan a quien tiene los pies detrás. No es todavía un orden de cada píxel del mueble.
+- C6 parcial. La planta muestra el ala y los departamentos. Una sala nueva sin distribución guardada usa el tema cálido, moderno o futurista según su número. No construye una planta distinta.
+- C7 parcial. El reinicio conservó reglas, historial, tareas y sesión. Falló después: una conversación nueva no citó una decisión ya aprobada. No se ha debilitado esa comprobación.
 
 ## Fuera de este cierre
 

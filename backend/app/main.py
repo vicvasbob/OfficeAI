@@ -272,7 +272,7 @@ def room_layout(project_id: str, room: int, user: User = Depends(current_user), 
                           'WHERE project_id=:project AND room=:room'),
                      {'project': project_id, 'room': room}).mappings().one_or_none()
     if not row:
-        return dict(version=0, theme='warm', seats=ids, items=[])
+        return dict(version=0, theme=('warm', 'modern', 'future')[room % 3], seats=ids, items=[])
     # Keep custom ordering when newly created specialists fill the room.
     seats = [aid for aid in row.seats if aid in ids]
     return {**row, 'seats': seats + [aid for aid in ids if aid not in seats]}

@@ -171,6 +171,7 @@ export function Office(props:Props){
       </div>
     </div>
     <div className="office-hud">
+      <span className="wing">{room?`Ala ${room+1}`:'Planta'} · {[...new Set(specialists.map(a=>a.department||a.name))].slice(0,2).join(' · ')||'Equipo'}</span>
       <button className="follow" aria-pressed={follow} title="Seguir al agente seleccionado" onClick={()=>{if(!follow&&zoom<150)setZoom(150);setFollow(!follow)}}>
         <Target size={16}/> <span>{specialist?.name}</span>
       </button>

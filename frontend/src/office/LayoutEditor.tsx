@@ -71,7 +71,7 @@ export function LayoutEditor(props:Props){
 
 function RoomEditor({projectId,room,agents,owner,onChange}:Props){
   const path = `/projects/${encodeURIComponent(projectId)}/rooms/${room}/layout`
-  const [initial] = useState<Layout>(()=>({theme:'warm',seats:agents.map(a=>a.id),items:[]}))
+  const [initial] = useState<Layout>(()=>({theme:(['warm','modern','future'] as const)[room%3],seats:agents.map(a=>a.id),items:[]}))
   const [saved,setSaved] = useState<Saved>()
   const [draft,setDraft] = useState<Layout>(initial)
   const [history,setHistory] = useState<Snapshot[]>([])
