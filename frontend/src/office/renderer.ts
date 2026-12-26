@@ -1,6 +1,6 @@
 import type {Agent} from '../api'
 import {drawPerson} from './characters'
-import {drawWorld} from './world'
+import {drawWorld,occluders,type Occluder} from './world'
 import {drawLayout,type Layout} from './LayoutEditor'
 import type {Ambience} from './ambience'
 
@@ -23,6 +23,7 @@ export class Frames {
   private background=layer()
   private light=layer()
   private previous=''
+  private props: {spec:Occluder,image:HTMLCanvasElement}[]=[]
   private figures=new Map<string,ReturnType<typeof layer>&{key:string}>()
   compose(layout:Layout, actors:Actor[], agents:Agent[], time:number, ambience:Ambience, night:boolean, still:boolean){
     const signature=JSON.stringify([layout.theme,layout.items])
@@ -35,8 +36,21 @@ export class Frames {
       drawWorld(ctx,layout.theme)
       drawLayout(ctx,layout)
       ctx.restore()
+      const specs=occluders()
+      this.props=specs.map((spec,i)=>{
+        const image=this.props[i]?.image??document.createElement('canvas')
+        image.width=spec.w
+        image.height=spec.h
+        const cut=image.getContext('2d')!
+        cut.imageSmoothingEnabled=false
+        cut.drawImage(this.background.image,spec.x,spec.y,spec.w,spec.h,0,0,spec.w,spec.h)
+        return {spec,image}
+      })
     }
     const layers:Layer[]=[{image:this.background.image,x:0,y:0,dirty}]
+    const pieces:{sort:number,tie:number,layer:Layer}[]=this.props.map(({spec,image})=>({
+      sort:spec.sort,tie:1,layer:{image,x:spec.x,y:spec.y,dirty}
+    }))
     for(const actor of [...actors].sort((a,b)=>a.y-b.y)){
       const agent=agents.find(a=>a.id===actor.id)
       if(!agent)continue
@@ -55,8 +69,12 @@ export class Frames {
         figure.key=key
         this.figures.set(actor.id,figure)
       }
-      layers.push({image:figure.image,x:Math.round((actor.x+.5)*tile)-32,y:Math.round((actor.y+.5)*tile)-64,dirty:changed})
+      pieces.push({sort:Math.round((actor.y+.5)*tile),tie:0,layer:{
+        image:figure.image,x:Math.round((actor.x+.5)*tile)-32,y:Math.round((actor.y+.5)*tile)-64,dirty:changed
+      }})
     }
+    pieces.sort((a,b)=>a.sort-b.sort||a.tie-b.tie)
+    layers.push(...pieces.map(piece=>piece.layer))
     const {ctx}=this.light
     ctx.clearRect(0,0,width,height)
     ctx.save()

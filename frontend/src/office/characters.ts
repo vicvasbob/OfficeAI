@@ -24,7 +24,7 @@ export function drawPerson(ctx:CanvasRenderingContext2D,agent:Agent,action:strin
   const stride=walking?[0,3,5,3,0,-3,-5,-3][f]:0
   const seated=action==='type'||action==='mouse'
   const bend=[0,0,1,2,4,5,6,6]
-  const sink=seated?6:action==='sit'?bend[f]:action==='stand'?bend[7-f]:0
+  const sink=seated?12:action==='sit'?bend[f]:action==='stand'?bend[7-f]:0
   const beat=[0,1,2,3,3,2,1,0][f]
   const bob=walking?[0,-1,0,1][f%4]:beat===3?-1:0
   const lift=jump+sink+bob

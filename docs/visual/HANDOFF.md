@@ -4,7 +4,7 @@ La rama de trabajo es `visual/office-engine`. No está integrada en `main`.
 
 Hecho: `web`, `api` y `worker` reconstruidos; migración `007_room_layouts.sql` aplicada; `dispatch.test.mjs` pasó contra http://127.0.0.1:38080. Siguiente acción: revisar reunión y descanso en esa web y no integrar en `main` hasta esa revisión. `scripts/e2e.py` sigue pendiente porque la imagen Playwright no terminó de descargarse.
 
-Pendiente de cierre: profundidad real entre personajes y mobiliario, editor de muebles más allá de cuadros/relojes/alfombras, medición del `dist` final y teclado móvil nativo.
+Hecho después: los muebles altos se reordenan con los pies. Sigue pendiente un editor que mueva escritorios, la medición del `dist` final y el teclado móvil nativo.
 
 # Relevo · V0 · 26-12-2026
 

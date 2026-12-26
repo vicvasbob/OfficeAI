@@ -45,6 +45,27 @@ const palettes = {
   }
 }
 
+export type Occluder = {x:number,y:number,w:number,h:number,sort:number}
+
+// Rectangles copied back over anyone whose feet are behind the furniture.
+export function occluders(): Occluder[] {
+  const add = (x:number,y:number,w:number,h:number,sort=y+h) => ({x,y,w,h,sort})
+  return [
+    // Only the monitor band. The seated body stays in front of the chair.
+    ...stations.map(d=>add(d.x*32-16, d.y*32-66, 40, 32, d.y*32+22)),
+    ...planters.map(([x,y])=>add(x*32-4, y*32-30, 40, 58, y*32+28)),
+    ...cabinets.map(([x,y])=>add(x*32, y*32-10, 64, 42, y*32+32)),
+    add(508, 60, 40, 72, 136),
+    add(546, 418, 100, 62, 484),
+    add(768, 458, 110, 58, 520),
+    add(888, 354, 42, 48, 404),
+    ...[[0,128],[192,160],[416,160],[640,160],[864,96]].flatMap(([x,w])=>[
+      add(x, 220, w, 40, 260), add(x, 316, w, 70, 388)
+    ]),
+    add(0, 572, 960, 36, 608)
+  ]
+}
+
 export function drawWorld(ctx: CanvasRenderingContext2D, theme: 'modern' | 'warm' | 'future' = 'warm'): void {
   const p = palettes[theme], night = theme === 'future', oak = theme === 'warm'
   const { ink, wall, trim, light, wood, edge, glow } = p
