@@ -2,7 +2,7 @@
 
 La rama de trabajo es `visual/office-engine`. No está integrada en `main`.
 
-Siguiente acción: reconstruir `web`, `api` y `worker` de `oficina-ia-dev`, repetir `dispatch.test.mjs` y el recorrido de navegador contra http://127.0.0.1:38080, y revisar visualmente reunión y descanso en la web publicada. No publicar en `main` hasta esa comprobación.
+Hecho: `web`, `api` y `worker` reconstruidos; migración `007_room_layouts.sql` aplicada; `dispatch.test.mjs` pasó contra http://127.0.0.1:38080. Siguiente acción: revisar reunión y descanso en esa web y no integrar en `main` hasta esa revisión. `scripts/e2e.py` sigue pendiente porque la imagen Playwright no terminó de descargarse.
 
 Pendiente de cierre: profundidad real entre personajes y mobiliario, editor de muebles más allá de cuadros/relojes/alfombras, medición del `dist` final y teclado móvil nativo.
 
