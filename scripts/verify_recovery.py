@@ -104,11 +104,13 @@ print(json.dumps({'root':root,'child':child}))
         passed('API + PostgreSQL restart preserves approved rules, history, decisions, tasks and authenticated session')
         conversation=request('/conversations',{'agent_id':'hogar','project_id':'oficina-demo','title':'DEMO: contexto recuperado tras reinicio'})
         answer=request('/conversations/'+conversation['id']+'/messages',{'content':'calefacción'})
-        sources=answer['context']['sources']
+        messages=request('/conversations/'+conversation['id']+'/messages')
+        saved_answer=next(m for m in messages if m['id']==answer['message']['id'])
+        sources=saved_answer['sources']
         previous_decisions={d['id'] for d in initial['documents'] if d['kind']=='decision' and d['head_version']>0}
         assert any(s.get('document_id') in previous_decisions for s in sources)
         assert any(s['kind']=='rule' and s.get('version',0)>=2 for s in sources)
-        passed('A NEW conversation after restart retrieves an approved decision and the corrected rule with provenance')
+        passed('A new conversation after restart persists citations to an approved decision and the corrected rule')
         command('start','worker')
         def ready():
             rows=request('/tasks')
@@ -122,6 +124,7 @@ print(json.dumps({'root':root,'child':child}))
         assert all(t['status']=='completed' for t in children)
         recovered=next(t for t in children if t['id']==claims['child'][1])
         assert recovered['attempts']==2
+        assert any(s.get('document_id') in previous_decisions for s in recovered['sources'])
         decision=[d for d in request('/documents?kind=decision') if d['id']==root['decision_id']]
         assert len(decision)==1 and len(decision[0]['versions'])==1
         events=request('/events')

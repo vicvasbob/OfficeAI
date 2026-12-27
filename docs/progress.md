@@ -151,3 +151,9 @@ El propietario puede crear perfiles con nombre y función, color, departamento y
 - `frontend/e2e.mjs` con Chrome local contra http://127.0.0.1:38080: 11 comprobaciones, sin errores JavaScript y sin infracciones axe. Capturas en `artifacts/e2e-cierre/`. `scripts/e2e.py` no se usa aquí porque su imagen Docker no terminó de descargarse. Sin conectores externos.
 - Los postes de los tabiques entran en el orden de profundidad. Una sala sin distribución guardada usa tema según su número, y la barra muestra el ala. 43 pruebas de backend y `studio.test.mjs` pasaron otra vez.
 - `verify_recovery.py`: 5 comprobaciones superadas, incluida la restauración en una base nueva con las 12 tablas y `room_layouts`. Una decisión más larga que el presupuesto quedaba fuera del contexto; ahora se reserva una cita corta sin ocultar la regla vigente. 43 pruebas de backend.
+
+## 27-12-2026 — Citas de decisiones y despliegue sincronizado
+
+- El adaptador simulado menciona y cita la primera decisión activa del contexto autorizado. La prueba de regresión comprueba que la decisión aprobada se guarda como fuente tanto en el chat como en un encargo, y que una propuesta sin aprobar queda fuera.
+- 44 pruebas de backend superadas. Se reconstruyeron `api` y `worker` juntos en `oficina-ia-dev` y se verificó que ambos ejecutan los mismos archivos de contexto y adaptador. La API local responde en modo simulado.
+- `verify_recovery.py`: 5 comprobaciones superadas. La conversación recuperada guarda la cita de una decisión aprobada y de la regla corregida; el especialista que reanuda el encargo guarda también la cita. La restauración aislada coincide en 12 tablas. Los resultados históricos conservan las fuentes con las que fueron generados.

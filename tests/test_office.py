@@ -317,6 +317,32 @@ def directed(owner,agent='hogar',objective='Revisar la calefacción',hours=None)
     return owner.post('/api/tasks',json=data,headers={'Idempotency-Key':'route-'+agent+'-test'})
 
 
+def test_approved_decision_is_cited_in_saved_chat_and_task(owner):
+    decision=document(owner,scope='project',project_id='oficina-demo',kind='decision',
+                      title='Consigna aprobada',content='Mantener la consigna ficticia de 19 grados.')
+    version=decision['versions'][0]
+    assert owner.post('/api/versions/'+version['id']+'/approve',json={'expected_version':0}).status_code==200
+    proposal=document(owner,scope='project',project_id='oficina-demo',kind='decision',title='Pendiente')
+    expected=version['id']
+    excluded=proposal['versions'][0]['id']
+
+    conversation=owner.post('/api/conversations',json={'agent_id':'hogar','project_id':'oficina-demo'}).json()
+    endpoint='/api/conversations/'+conversation['id']+'/messages'
+    assert owner.post(endpoint,json={'content':'Revisar la calefacción'}).status_code==200
+    saved=next(m for m in owner.get(endpoint).json() if m['role']=='assistant')
+    assert 'Consigna aprobada' in saved['content']
+    assert expected in {s['id'] for s in saved['sources']}
+    assert excluded not in {s['id'] for s in saved['sources']}
+
+    root=directed(owner).json()
+    work_once()
+    work_once()
+    child=next(t for t in owner.get('/api/tasks').json() if t['parent_id']==root['id'])
+    assert child['status']=='completed'
+    assert expected in {s['id'] for s in child['sources']}
+    assert excluded not in {s['id'] for s in child['sources']}
+
+
 @pytest.mark.parametrize('agent,goal,target,consult,word',[
     ('hogar','Revisar la calefacción','hogar',False,'calefacción'),
     ('xip','Revisar permisos','seguridad',False,'permisos'),

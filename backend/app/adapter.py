@@ -57,14 +57,18 @@ class SimulatedAdapter:
         previous = [x for x in sources if x.get('kind') == 'history']
         results = [x for x in sources if x.get('kind') == 'result']
         rules = [x for x in sources if x.get('kind') == 'rule']
+        decisions = [x for x in sources if x.get('kind') == 'decision' and x.get('status') == 'active'][:1]
         snippets = '\n'.join('• ' + x['content'][:500] for x in notes[:3])
         if rules:
             snippets += '\nReglas vigentes: ' + ', '.join(r.get('title') or r['kind'] for r in rules)
+        if decisions:
+            decision = decisions[0]
+            snippets += '\nDecisión aprobada: ' + decision['title'] + ' — ' + decision['content'][:160]
         if previous:
             snippets += '\nHistorial personal disponible en el contexto. Los mensajes no son reglas.'
         if results:
             snippets += '\nTrabajo anterior: ' + results[0]['content'][:160]
-        cited = [x for x in notes[:3] + rules + results[:1] if x.get('id')]
+        cited = [x for x in notes[:3] + rules + decisions + results[:1] if x.get('id')]
         source_ids = tuple(dict.fromkeys(x['id'] for x in cited))
         citation = 'Fuentes citadas: ' + (
             ', '.join(source_ids) if source_ids else 'ninguna dentro del ámbito autorizado.')
